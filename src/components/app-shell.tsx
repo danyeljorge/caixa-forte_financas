@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/providers";
+import { PwaInstallButton } from "@/components/pwa-install-button";
 import {
   type AdvisorThread,
   THREADS_UPDATED_EVENT,
@@ -268,7 +269,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Footer Profile / Sign out */}
-        <div className="pt-4 border-t border-[#D1C4C1]/60 dark:border-[#4E4543]/60 flex items-center justify-between gap-2 shrink-0">
+        <div className="space-y-3 pt-4 border-t border-[#D1C4C1]/60 dark:border-[#4E4543]/60 shrink-0">
+          <PwaInstallButton />
+          <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="h-9 w-9 rounded-full bg-[#141010] text-white dark:bg-[#E3E2DF] dark:text-[#121412] flex items-center justify-center text-xs font-bold shrink-0">
               {initials}
@@ -291,6 +294,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <LogOut className="h-4 w-4" />
           </button>
+          </div>
         </div>
       </>
     );
