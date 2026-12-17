@@ -1,0 +1,728 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Caixa Forte — Dashboard (Visão Geral)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#0E7C5B',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F5EE',
+        'on-success-container': '#084C37',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#141010',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#292524',
+        'light-on-primary-container': '#F8EFED',
+        'light-secondary': '#AC3400',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFEDE8',
+        'light-on-secondary-container': '#5D1800',
+        'light-tertiary': '#101111',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#E3E2E2',
+        'light-on-tertiary-container': '#1B1C1C',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F5',
+        'light-on-background': '#1B1C1A',
+        'light-surface': '#FAF9F5',
+        'light-surface-dim': '#DBDAD6',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F4F0',
+        'light-surface-container': '#EFEEEA',
+        'light-surface-container-high': '#E9E8E4',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1B1C1A',
+        'light-surface-variant': '#EDE0DC',
+        'light-on-surface-variant': '#4E4543',
+        'light-outline': '#7F7572',
+        'light-outline-variant': '#D1C4C1',
+        'light-inverse-surface': '#30312E',
+        'light-inverse-on-surface': '#F2F1ED',
+        'light-inverse-primary': '#CDC5C3',
+        'light-shadow': '#1B1C1A',
+        'light-scrim': '#000000',
+        'dark-primary': '#CDC5C3',
+        'dark-on-primary': '#342F2E',
+        'dark-primary-container': '#292524',
+        'dark-on-primary-container': '#F8EFED',
+        'dark-secondary': '#FFB59D',
+        'dark-on-secondary': '#5D1800',
+        'dark-secondary-container': '#B43700',
+        'dark-on-secondary-container': '#FFD8CC',
+        'dark-tertiary': '#C7C6C6',
+        'dark-on-tertiary': '#303030',
+        'dark-tertiary-container': '#252626',
+        'dark-on-tertiary-container': '#E3E2E2',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383937',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1B1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A28',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#4E4543',
+        'dark-on-surface-variant': '#D1C4C1',
+        'dark-outline': '#9A8E8B',
+        'dark-outline-variant': '#4E4543',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#30312E',
+        'dark-inverse-primary': '#635D5C',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.15px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Sidebar Navigation -->
+    <aside class="w-full lg:w-64 lg:min-h-[1024px] bg-light-surface-container-low border-b lg:border-b-0 lg:border-r border-light-outline-variant/60 flex flex-col justify-between p-gutter-xl shrink-0" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col gap-section">
+        <!-- Brand Header -->
+        <div class="flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">shield_lock</span>
+            </div>
+            <div>
+              <p data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface tracking-tight">CAIXA FORTE</p>
+              <p data-design-text-token="label-md" class="font-body text-label-md text-light-secondary">Gestão Financeira</p>
+            </div>
+          </div>
+          <button id="mobile-menu-btn" type="button" aria-label="Abrir menu" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav id="sidebar-nav" aria-label="Menu principal" class="hidden lg:block">
+          <ul data-component-id="list-interactive" data-component-type="list" data-component-variant="interactive" class="flex flex-col gap-gutter-xs">
+            <li>
+              <a href="#dashboard" aria-current="page" class="flex items-center gap-gutter-md px-4 py-2.5 rounded-full bg-light-primary text-light-on-primary transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">dashboard</span>
+                <span data-design-text-token="label-lg" class="font-body text-label-lg">Dashboard</span>
+              </a>
+            </li>
+            <li>
+              <a href="#contas" class="flex items-center gap-gutter-md px-4 py-2.5 rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
+                <span data-design-text-token="label-lg" class="font-body text-label-lg">Contas &amp; Salário</span>
+              </a>
+            </li>
+            <li>
+              <a href="#transacoes" class="flex items-center gap-gutter-md px-4 py-2.5 rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">receipt_long</span>
+                <span data-design-text-token="label-lg" class="font-body text-label-lg">Transações &amp; Extrato</span>
+              </a>
+            </li>
+            <li>
+              <a href="#relatorios" class="flex items-center gap-gutter-md px-4 py-2.5 rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bar_chart</span>
+                <span data-design-text-token="label-lg" class="font-body text-label-lg">Relatórios</span>
+              </a>
+            </li>
+            <li>
+              <a href="#metas" class="flex items-center gap-gutter-md px-4 py-2.5 rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">flag</span>
+                <span data-design-text-token="label-lg" class="font-body text-label-lg">Metas de Economia</span>
+              </a>
+            </li>
+            <li>
+              <a href="#dividas" class="flex items-center gap-gutter-md px-4 py-2.5 rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">handshake</span>
+                <span data-design-text-token="label-lg" class="font-body text-label-lg">Dívidas &amp; Serasa</span>
+              </a>
+            </li>
+            <li>
+              <a href="#investimentos" class="flex items-center gap-gutter-md px-4 py-2.5 rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">trending_up</span>
+                <span data-design-text-token="label-lg" class="font-body text-label-lg">Investimentos</span>
+              </a>
+            </li>
+            <li>
+              <a href="#consultor" class="flex items-center justify-between gap-gutter-sm px-4 py-2.5 rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+                <span class="flex items-center gap-gutter-md">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">auto_awesome</span>
+                  <span data-design-text-token="label-lg" class="font-body text-label-lg">Consultor IA</span>
+                </span>
+                <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Novo insight disponível" class="inline-block w-2 h-2 rounded-full bg-light-secondary"></span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+
+      <!-- User Footer -->
+      <div class="hidden lg:flex items-center justify-between gap-gutter-md pt-gutter-lg border-t border-light-outline-variant/60">
+        <div class="flex items-center gap-gutter-md">
+          <div class="w-9 h-9 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0">
+            <span data-design-text-token="label-lg" class="font-headline text-label-lg">N</span>
+          </div>
+          <div>
+            <p data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Natan Silva</p>
+            <p data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Plano Pessoal</p>
+          </div>
+        </div>
+        <button type="button" aria-label="Sair da conta" title="Sair da conta" class="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 p-gutter-lg md:p-page-margin max-w-7xl w-full mx-auto flex flex-col gap-gutter-xl">
+
+      <!-- Top Header -->
+      <header class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-lg">
+        <div>
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface text-balance">Visão Geral</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+            Controle mensal de receitas, contas fixas e parcelas de acordos
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <!-- Month Switcher Pill -->
+          <div class="inline-flex items-center gap-gutter-sm bg-light-surface-container-lowest border border-light-outline-variant/80 rounded-full px-2 py-1 shadow-sm">
+            <button id="prev-month-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Mês anterior" class="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+            </button>
+            <span id="current-month-label" data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface px-2 tabular-nums">Dezembro de 2026</span>
+            <button id="next-month-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Próximo mês" class="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+            </button>
+          </div>
+
+          <!-- WhatsApp Alert Action -->
+          <button id="whatsapp-test-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-4 py-2.5 rounded-full bg-success-container text-on-success-container hover:bg-light-surface-container-high transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chat</span>
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Testar envio no WhatsApp</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- WhatsApp Toast Feedback (hidden by default) -->
+      <div id="whatsapp-toast" hidden role="status" class="flex items-center justify-between gap-gutter-md px-5 py-3 rounded-xl bg-light-primary text-light-on-primary shadow-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm">Resumo diário de Dezembro enviado para o seu WhatsApp cadastrado.</span>
+        </div>
+        <button id="close-toast-btn" type="button" aria-label="Fechar aviso" class="text-light-on-primary hover:opacity-80">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- Bento Grid Row 1: Hero Cashflow (7 cols) + Smart Insights & Radar (5 cols) -->
+      <section aria-label="Resumo financeiro do mês" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-stretch">
+
+        <!-- Left 7 Cols: Hero Saldo Livre Real & Fluxo do Mês -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="lg:col-span-7 bg-light-surface-container-lowest rounded-xl border border-light-outline-variant/60 p-gutter-xl shadow-sm flex flex-col justify-between gap-gutter-xl">
+          <div class="flex flex-col gap-gutter-lg">
+            <header class="flex flex-wrap items-start justify-between gap-gutter-md">
+              <div>
+                <p data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface-variant">Saldo Livre Real</p>
+                <p id="hero-balance" data-design-text-token="display-lg" class="font-headline text-display-lg-mobile md:text-display-lg text-light-on-surface tabular-nums mt-1">R$ 3.280,00</p>
+              </div>
+              <span id="hero-status-pill" data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-success-container text-on-success-container">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">trending_up</span>
+                <span data-design-text-token="label-md" class="font-body text-label-md tabular-nums">39% da receita livre</span>
+              </span>
+            </header>
+
+            <p id="hero-subtitle" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-balance">
+              Valor disponível após comprometer todas as contas fixas e acordos Serasa do mês.
+            </p>
+
+            <!-- Cashflow Distribution Bar -->
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Distribuição da Receita (R$ 8.400,00)</span>
+                <span id="paid-pct-label" data-design-text-token="mono-md" class="font-mono text-mono-md text-success tabular-nums">76% das contas pagas</span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-light-surface-container overflow-hidden flex gap-0.5 p-0.5">
+                <div id="bar-paid" class="h-full rounded-full bg-success transition-colors duration-state-change" style="width: 46%;" title="Já Pago"></div>
+                <div id="bar-pending" class="h-full rounded-full bg-warning transition-colors duration-state-change" style="width: 15%;" title="Pendente"></div>
+                <div id="bar-free" class="h-full rounded-full bg-light-surface-container-highest transition-colors duration-state-change" style="width: 39%;" title="Saldo Livre"></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-gutter-lg pt-1">
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="w-2.5 h-2.5 rounded-full bg-success"></span>
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Já pago</span>
+                </div>
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="w-2.5 h-2.5 rounded-full bg-warning"></span>
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">A vencer</span>
+                </div>
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="w-2.5 h-2.5 rounded-full bg-light-surface-container-highest"></span>
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Saldo livre</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 Supporting KPI Tiles -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md pt-gutter-lg border-t border-light-outline-variant/50">
+            <div class="bg-light-surface-container-low rounded-md p-gutter-lg flex flex-col gap-1">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Receita do Mês</span>
+                <span class="material-symbols-outlined text-[18px] text-success" aria-hidden="true">arrow_circle_up</span>
+              </div>
+              <p data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">R$ 8.400,00</p>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Salário + Freelas</span>
+            </div>
+
+            <div class="bg-light-surface-container-low rounded-md p-gutter-lg flex flex-col gap-1">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Contas + Acordos</span>
+                <span class="material-symbols-outlined text-[18px] text-warning" aria-hidden="true">receipt_long</span>
+              </div>
+              <p data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">R$ 5.120,00</p>
+              <span id="total-items-sub" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">6 lançamentos no mês</span>
+            </div>
+
+            <div class="bg-light-surface-container-low rounded-md p-gutter-lg flex flex-col gap-1">
+              <div class="flex items-center justify-between">
+                <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Total já Pago</span>
+                <span class="material-symbols-outlined text-[18px] text-success" aria-hidden="true">task_alt</span>
+              </div>
+              <p id="kpi-paid-value" data-design-text-token="headline-sm" class="font-headline text-headline-sm text-success tabular-nums">R$ 3.890,00</p>
+              <span id="kpi-pending-count" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">2 pendência(s) no mês</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Right 5 Cols: Consultor IA + Radar Dívidas & Investimentos -->
+        <div class="lg:col-span-5 flex flex-col gap-gutter-xl">
+
+          <!-- Consultor Financeiro IA Card -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest rounded-xl border border-light-outline-variant/60 p-gutter-xl shadow-sm flex flex-col justify-between gap-gutter-lg flex-1">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-md">
+                <span class="w-10 h-10 rounded-full bg-light-secondary-container text-light-on-secondary-container inline-flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">auto_awesome</span>
+                </span>
+                <div>
+                  <h2 data-design-text-token="title-lg" class="font-body text-title-lg text-light-on-surface">Consultor IA</h2>
+                  <p data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Recomendação para Dezembro</p>
+                </div>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-light-surface-container text-light-on-surface-variant">
+                <span data-design-text-token="label-md" class="font-body text-label-md">Dados reais</span>
+              </span>
+            </header>
+
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface text-pretty">
+              Você já quitou 76% das obrigações do mês. Separar <strong class="font-semibold text-light-secondary">R$ 650,00</strong> do seu saldo livre para o CDB de liquidez diária mantém sua meta de reserva em dia sem apertar o orçamento.
+            </p>
+
+            <footer class="flex items-center justify-between gap-gutter-sm pt-gutter-sm">
+              <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Quer simular outro cenário?</span>
+              <a href="#consultor" class="inline-flex items-center gap-gutter-sm px-4 py-2 rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg" class="font-body text-label-lg">Analisar mês</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Radar Cross-Module: Dívidas & Serasa + Investimentos -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <!-- Dívidas & Serasa -->
+            <a href="#dividas" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest rounded-xl border border-light-outline-variant/60 p-gutter-lg shadow-sm hover:border-light-outline transition-colors duration-state-change ease-state-change flex flex-col justify-between gap-gutter-md">
+              <header class="flex items-center justify-between gap-gutter-xs">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-8 h-8 rounded-full bg-warning-container text-on-warning-container inline-flex items-center justify-center">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">handshake</span>
+                  </span>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Acordos Serasa</h3>
+                </div>
+                <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">arrow_forward</span>
+              </header>
+              <div class="flex flex-col gap-1">
+                <p data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">R$ 1.840,00</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">2 acordos • 45% quitado</p>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-light-surface-container overflow-hidden">
+                <div class="h-full rounded-full bg-warning" style="width: 45%;"></div>
+              </div>
+            </a>
+
+            <!-- Investimentos -->
+            <a href="#investimentos" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest rounded-xl border border-light-outline-variant/60 p-gutter-lg shadow-sm hover:border-light-outline transition-colors duration-state-change ease-state-change flex flex-col justify-between gap-gutter-md">
+              <header class="flex items-center justify-between gap-gutter-xs">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-8 h-8 rounded-full bg-success-container text-on-success-container inline-flex items-center justify-center">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">savings</span>
+                  </span>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Investimentos</h3>
+                </div>
+                <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">arrow_forward</span>
+              </header>
+              <div class="flex flex-col gap-1">
+                <p data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">R$ 18.450,00</p>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-success tabular-nums">+1,24% neste mês</p>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-light-surface-container overflow-hidden">
+                <div class="h-full rounded-full bg-success" style="width: 72%;"></div>
+              </div>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 2: Interactive Contas e Parcelas de Dezembro de 2026 -->
+      <section aria-label="Contas e Parcelas do mês" class="bg-light-surface-container-lowest rounded-xl border border-light-outline-variant/60 p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
+        <header class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+          <div>
+            <div class="flex items-center gap-gutter-sm">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Contas e Parcelas de Dezembro de 2026</h2>
+              <span id="items-count-badge" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center px-3 py-0.5 rounded-full bg-light-surface-container text-light-on-surface">
+                <span data-design-text-token="label-md" class="font-body text-label-md tabular-nums">6 itens</span>
+              </span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant mt-1">
+              Marque ou desmarque como pago instantaneamente
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+            <!-- Filter Pills -->
+            <div class="inline-flex items-center gap-1 bg-light-surface-container-low p-1 rounded-full">
+              <button type="button" data-filter="all" class="filter-pill px-3.5 py-1.5 rounded-full bg-light-primary text-light-on-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-body text-label-md">Todas</span>
+              </button>
+              <button type="button" data-filter="pending" class="filter-pill px-3.5 py-1.5 rounded-full text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-body text-label-md">Pendentes</span>
+              </button>
+              <button type="button" data-filter="paid" class="filter-pill px-3.5 py-1.5 rounded-full text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-body text-label-md">Pagas</span>
+              </button>
+            </div>
+
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-4 py-2 rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label-lg" class="font-body text-label-lg">Nova Conta</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Interactive Checklist Rows -->
+        <ul id="bills-list" data-component-id="list-trailing-action" data-component-type="list" data-component-variant="with-trailing-action" class="divide-y divide-light-outline-variant/50">
+          <!-- Populated & managed by inline script -->
+        </ul>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const TOTAL_INCOME = 8400.0;
+      const bills = [
+        {
+          id: 1,
+          title: "Aluguel Apartamento",
+          meta: "Venceu 10/12 • Moradia",
+          categoryIcon: "home",
+          amount: 2100.0,
+          paid: true,
+          dueToday: false,
+          isAgreement: false
+        },
+        {
+          id: 2,
+          title: "Acordo Nubank — Parcela 3/6",
+          meta: "Venceu 12/12 • Acordo Serasa",
+          categoryIcon: "handshake",
+          amount: 640.0,
+          paid: true,
+          dueToday: false,
+          isAgreement: true
+        },
+        {
+          id: 3,
+          title: "Energia Elétrica (Enel)",
+          meta: "Venceu 08/12 • Utilidades",
+          categoryIcon: "bolt",
+          amount: 285.4,
+          paid: true,
+          dueToday: false,
+          isAgreement: false
+        },
+        {
+          id: 4,
+          title: "Supermercado & Feira",
+          meta: "Pago 11/12 • Alimentação",
+          categoryIcon: "shopping_cart",
+          amount: 864.6,
+          paid: true,
+          dueToday: false,
+          isAgreement: false
+        },
+        {
+          id: 5,
+          title: "Cartão Itaú Click",
+          meta: "Vence hoje (15/12) • Fatura Mensal",
+          categoryIcon: "credit_card",
+          amount: 940.0,
+          paid: false,
+          dueToday: true,
+          isAgreement: false
+        },
+        {
+          id: 6,
+          title: "Acordo Casas Bahia — Parcela 2/4",
+          meta: "Vence 20/12 • Acordo Serasa",
+          categoryIcon: "handshake",
+          amount: 290.0,
+          paid: false,
+          dueToday: false,
+          isAgreement: true
+        }
+      ];
+
+      let activeFilter = "all";
+      const months = ["Novembro de 2026", "Dezembro de 2026", "Janeiro de 2027"];
+      let monthIdx = 1;
+
+      function formatBRL(value) {
+        return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      }
+
+      function renderSummary() {
+        const totalBills = bills.reduce((sum, b) => sum + b.amount, 0);
+        const totalPaid = bills.filter((b) => b.paid).reduce((sum, b) => sum + b.amount, 0);
+        const totalPending = totalBills - totalPaid;
+        const pendingCount = bills.filter((b) => !b.paid).length;
+        const freeBalance = TOTAL_INCOME - totalBills;
+        const paidPctOfBills = Math.round((totalPaid / totalBills) * 100);
+
+        const paidPctIncome = Math.round((totalPaid / TOTAL_INCOME) * 100);
+        const pendingPctIncome = Math.round((totalPending / TOTAL_INCOME) * 100);
+        const freePctIncome = Math.max(0, 100 - paidPctIncome - pendingPctIncome);
+
+        document.getElementById("kpi-paid-value").textContent = formatBRL(totalPaid);
+        document.getElementById("kpi-pending-count").textContent =
+          pendingCount === 0
+            ? "Tudo pago no mês"
+            : pendingCount + " pendência(s) no mês";
+        document.getElementById("hero-balance").textContent = formatBRL(freeBalance);
+        document.getElementById("paid-pct-label").textContent = paidPctOfBills + "% das contas pagas";
+
+        document.getElementById("bar-paid").style.width = paidPctIncome + "%";
+        document.getElementById("bar-pending").style.width = pendingPctIncome + "%";
+        document.getElementById("bar-free").style.width = freePctIncome + "%";
+      }
+
+      function renderBills() {
+        const listEl = document.getElementById("bills-list");
+        const filtered = bills.filter((b) => {
+          if (activeFilter === "pending") return !b.paid;
+          if (activeFilter === "paid") return b.paid;
+          return true;
+        });
+
+        document.getElementById("items-count-badge").querySelector("span").textContent =
+          filtered.length + (filtered.length === 1 ? " item" : " itens");
+
+        listEl.innerHTML = "";
+
+        filtered.forEach((bill) => {
+          const li = document.createElement("li");
+          li.className = "flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md py-gutter-lg";
+
+          const badgeHtml = bill.paid
+            ? '<span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span><span data-design-text-token="label-md" class="font-body text-label-md">Pago</span></span>'
+            : bill.dueToday
+            ? '<span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span><span data-design-text-token="label-md" class="font-body text-label-md">Vence hoje</span></span>'
+            : '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant"><span data-design-text-token="label-md" class="font-body text-label-md">A vencer</span></span>';
+
+          const iconWrapClass = bill.isAgreement
+            ? "bg-light-secondary-container text-light-on-secondary-container"
+            : "bg-light-surface-container text-light-on-surface";
+
+          const btnClass = bill.paid
+            ? "inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-success-container text-on-success-container hover:bg-light-surface-container-high transition-colors duration-state-change"
+            : "inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-primary hover:text-light-on-primary transition-colors duration-state-change";
+
+          const btnLabel = bill.paid ? "Pago" : "Marcar pago";
+          const btnIcon = bill.paid ? "check_circle" : "radio_button_unchecked";
+
+          li.innerHTML = `
+            <div class="flex items-center gap-gutter-md">
+              <span class="w-10 h-10 rounded-full ${iconWrapClass} inline-flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">${bill.categoryIcon}</span>
+              </span>
+              <div>
+                <div class="flex flex-wrap items-center gap-gutter-sm">
+                  <p data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">${bill.title}</p>
+                  ${badgeHtml}
+                </div>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">${bill.meta}</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between sm:justify-end gap-gutter-lg pl-12 sm:pl-0">
+              <span data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface tabular-nums">${formatBRL(bill.amount)}</span>
+              <button type="button" data-toggle-id="${bill.id}" class="${btnClass}">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">${btnIcon}</span>
+                <span data-design-text-token="label-md" class="font-body text-label-md">${btnLabel}</span>
+              </button>
+            </div>
+          `;
+
+          listEl.appendChild(li);
+        });
+
+        listEl.querySelectorAll("[data-toggle-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = Number(btn.getAttribute("data-toggle-id"));
+            const item = bills.find((b) => b.id === id);
+            if (item) {
+              item.paid = !item.paid;
+              renderSummary();
+              renderBills();
+            }
+          });
+        });
+      }
+
+      document.querySelectorAll(".filter-pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          activeFilter = pill.getAttribute("data-filter");
+          document.querySelectorAll(".filter-pill").forEach((p) => {
+            const isActive = p.getAttribute("data-filter") === activeFilter;
+            p.className = isActive
+              ? "filter-pill px-3.5 py-1.5 rounded-full bg-light-primary text-light-on-primary transition-colors duration-state-change"
+              : "filter-pill px-3.5 py-1.5 rounded-full text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change";
+          });
+          renderBills();
+        });
+      });
+
+      document.getElementById("prev-month-btn").addEventListener("click", () => {
+        monthIdx = (monthIdx - 1 + months.length) % months.length;
+        document.getElementById("current-month-label").textContent = months[monthIdx];
+      });
+
+      document.getElementById("next-month-btn").addEventListener("click", () => {
+        monthIdx = (monthIdx + 1) % months.length;
+        document.getElementById("current-month-label").textContent = months[monthIdx];
+      });
+
+      const toast = document.getElementById("whatsapp-toast");
+      document.getElementById("whatsapp-test-btn").addEventListener("click", () => {
+        toast.hidden = false;
+      });
+      document.getElementById("close-toast-btn").addEventListener("click", () => {
+        toast.hidden = true;
+      });
+
+      document.getElementById("mobile-menu-btn").addEventListener("click", () => {
+        const nav = document.getElementById("sidebar-nav");
+        nav.classList.toggle("hidden");
+      });
+
+      renderSummary();
+      renderBills();
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum DebtStatus {
+  OPEN
+  NEGOTIATED
+  PAID_OFF
+}
+
+enum AgreementType {
+  CASH
+  INSTALLMENTS
+}
+
+model User {
+  id             String        @id @default(cuid())
+  name           String
+  email          String        @unique
+  cpf            String        @unique
+  passwordHash   String
+  whatsappNumber String?
+  incomes        Income[]
+  bills          MonthlyBill[]
+  debts          Debt[]
+  investments    Investment[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Income {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String
+  amount         Decimal  @db.Decimal(10, 2)
+  expectedDay    Int
+  isRecurring    Boolean  @default(true)
+  referenceMonth String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model MonthlyBill {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String
+  amount         Decimal       @db.Decimal(10, 2)
+  dueDay         Int
+  category       String
+  isRecurring    Boolean       @default(true)
+  referenceMonth String?
+  payments       BillPayment[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([userId])
+}
+
+model BillPayment {
+  id             String      @id @default(cuid())
+  billId         String
+  bill           MonthlyBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  referenceMonth String
+  isPaid         Boolean     @default(false)
+  paidAt         DateTime?
+  paidAmount     Decimal?    @db.Decimal(10, 2)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([billId, referenceMonth])
+  @@index([referenceMonth])
+}
+
+model Debt {
+  id              String            @id @default(cuid())
+  userId          String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creditor        String
+  description     String?
+  originalAmount  Decimal           @db.Decimal(10, 2)
+  status          DebtStatus        @default(OPEN)
+  agreementType   AgreementType?
+  agreedAmount    Decimal?          @db.Decimal(10, 2)
+  installmentsQty Int?
+  installmentVal  Decimal?          @db.Decimal(10, 2)
+  paidOffAt       DateTime?
+  installments    DebtInstallment[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([userId])
+}
+
+model DebtInstallment {
+  id        String    @id @default(cuid())
+  debtId    String
+  debt      Debt      @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  number    Int
+  dueDate   DateTime
+  amount    Decimal   @db.Decimal(10, 2)
+  isPaid    Boolean   @default(false)
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([dueDate])
+  @@index([debtId])
+}
+
+model Investment {
+  id                 String   @id @default(cuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name               String
+  type               String
+  institution        String
+  currentBalance     Decimal  @db.Decimal(10, 2)
+  monthlyDeposit     Decimal  @db.Decimal(10, 2)
+  expectedAnnualRate Decimal  @db.Decimal(10, 2)
+  targetMonths       Int      @default(12)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([userId])
+}
