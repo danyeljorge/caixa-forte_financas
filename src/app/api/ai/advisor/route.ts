@@ -189,65 +189,91 @@ export async function POST(req: NextRequest) {
       content: item.content,
     }));
 
-    const openRouterRes = await fetch(
-      "https://openrouter.ai/api/v1/chat/completions",
+    const messages = [
       {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "HTTP-Referer": siteUrl,
-          "X-Title": "Caixa Forte - Gestao Financeira",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.4,
-          max_tokens: 1500,
-          messages: [
-            {
-              role: "system",
-              content:
-                "Você é um consultor financeiro pessoal sênior, prático e direto, especialista em finanças pessoais no Brasil, além de dar dicas de investimento na B3 ou em outras abordagens de investimento (orçamento, quitação de dívidas/acordos Serasa, reserva de emergência e investimentos). Responda sempre em português do Brasil, usando markdown limpo, listas objetivas e números reais do contexto sanitizado fornecido. Nunca invente valores que não estão no contexto.",
-            },
-            ...historyMessages,
-            {
-              role: "user",
-              content: `Contexto financeiro sanitizado (sem dados pessoais sensíveis):\n\`\`\`json\n${JSON.stringify(
-                sanitizedContext,
-                null,
-                2
-              )}\n\`\`\`\n\nPergunta do usuário: ${parsed.data.prompt}`,
-            },
-          ],
-        }),
-      }
-    );
+        role: "system",
+        content:
+          "Você é um consultor financeiro pessoal sênior, prático e direto, especialista em finanças pessoais no Brasil, além de dar dicas de investimento na B3 ou em outras abordagens de investimento (orçamento, quitação de dívidas/acordos Serasa, reserva de emergência e investimentos). Responda sempre em português do Brasil, usando markdown limpo, listas objetivas e números reais do contexto sanitizado fornecido. Nunca invente valores que não estão no contexto.",
+      },
+      ...historyMessages,
+      {
+        role: "user",
+        content: `Contexto financeiro sanitizado (sem dados pessoais sensíveis):\n\`\`\`json\n${JSON.stringify(
+          sanitizedContext,
+          null,
+          2
+        )}\n\`\`\`\n\nPergunta do usuário: ${parsed.data.prompt}`,
+      },
+    ];
 
-    if (!openRouterRes.ok) {
-      const errJson = (await openRouterRes.json().catch(() => null)) as {
-        error?: { message?: string };
-      } | null;
-      const errMsg =
-        errJson?.error?.message ||
-        `Falha ao consultar o OpenRouter (${openRouterRes.status}).`;
-      console.error("Erro OpenRouter:", openRouterRes.status, errMsg);
-      return NextResponse.json({ error: errMsg }, { status: 502 });
+    const RELIABLE_FREE_FALLBACKS = [
+      "meta-llama/llama-3.3-70b-instruct:free",
+      "google/gemma-3-27b-it:free",
+      "mistralai/mistral-small-3.1-24b-instruct:free",
+      "qwen/qwen3-14b:free",
+      "openrouter/free",
+    ];
+
+    const candidateModels =
+      model === "openrouter/free"
+        ? RELIABLE_FREE_FALLBACKS
+        : [model, ...RELIABLE_FREE_FALLBACKS.filter((m) => m !== model)];
+
+    let lastErrorStatus = 502;
+    let lastErrorMsg = "Não foi possível gerar uma análise no momento.";
+
+    for (const candidateModel of candidateModels) {
+      const openRouterRes = await fetch(
+        "https://openrouter.ai/api/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "HTTP-Referer": siteUrl,
+            "X-Title": "Caixa Forte - Gestao Financeira",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: candidateModel,
+            temperature: 0.4,
+            max_tokens: 1500,
+            messages,
+          }),
+        }
+      );
+
+      if (!openRouterRes.ok) {
+        const errJson = (await openRouterRes.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
+        lastErrorStatus = openRouterRes.status;
+        lastErrorMsg =
+          errJson?.error?.message ||
+          `Falha ao consultar o OpenRouter (${openRouterRes.status}).`;
+        console.warn(`Modelo ${candidateModel} falhou (${openRouterRes.status}):`, lastErrorMsg);
+        continue;
+      }
+
+      const completion = (await openRouterRes.json()) as {
+        model?: string;
+        choices?: Array<{ message?: { content?: string | null } }>;
+      };
+
+      const answer = completion.choices?.[0]?.message?.content?.trim();
+      if (!answer) {
+        console.warn(`Modelo ${candidateModel} retornou conteúdo vazio.`);
+        continue;
+      }
+
+      return NextResponse.json({
+        answer,
+        remainingToday: rate.remaining,
+        modelUsed: completion.model || candidateModel,
+      });
     }
 
-    const completion = (await openRouterRes.json()) as {
-      model?: string;
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-
-    const answer =
-      completion.choices?.[0]?.message?.content ??
-      "Não foi possível gerar uma análise no momento.";
-
-    return NextResponse.json({
-      answer,
-      remainingToday: rate.remaining,
-      modelUsed: completion.model || model,
-    });
+    console.error("Todos os modelos OpenRouter falharam:", lastErrorStatus, lastErrorMsg);
+    return NextResponse.json({ error: lastErrorMsg }, { status: 502 });
   } catch (error) {
     console.error("Erro em POST /api/ai/advisor:", error);
     return NextResponse.json(
