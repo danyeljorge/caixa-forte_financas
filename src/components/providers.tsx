@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { SessionProvider } from "next-auth/react";
+import { PwaInstallBanner } from "@/components/pwa-install-button";
 
 type Theme = "light" | "dark";
 
@@ -52,7 +53,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      <SessionProvider>{children}</SessionProvider>
+      <SessionProvider>
+        {children}
+        <PwaInstallBanner />
+      </SessionProvider>
     </ThemeContext.Provider>
   );
 }
