@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
@@ -13,7 +14,6 @@ import {
   Wallet,
   Sparkles,
   LogOut,
-  ShieldCheck,
   Sun,
   Moon,
   MessageSquare,
@@ -99,8 +99,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Brand Header */}
           <div className="flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#141010] text-white dark:bg-[#E3E2DF] dark:text-[#121412] flex items-center justify-center shrink-0 shadow-sm">
-                <ShieldCheck className="h-5 w-5" />
+              <div className="w-10 h-10 rounded-xl overflow-hidden shrink-0 shadow-sm bg-[#141010]">
+                <Image
+                  src="/icons/icon-192x192.png"
+                  alt="Caixa Forte"
+                  width={40}
+                  height={40}
+                  className="h-full w-full object-cover"
+                />
               </div>
               <div>
                 <p className="font-headline text-base font-bold tracking-tight text-[#1B1C1A] dark:text-[#E3E2DF]">
@@ -337,8 +343,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <div className="h-9 w-9 rounded-xl bg-[#141010] text-white dark:bg-[#E3E2DF] dark:text-[#121412] flex items-center justify-center shrink-0">
-            <ShieldCheck className="h-4 w-4" />
+          <div className="h-9 w-9 rounded-xl overflow-hidden shrink-0 bg-[#141010]">
+            <Image
+              src="/icons/icon-192x192.png"
+              alt="Caixa Forte"
+              width={36}
+              height={36}
+              className="h-full w-full object-cover"
+            />
           </div>
           <div className="leading-tight">
             <span className="font-headline text-sm font-bold tracking-tight text-[#1B1C1A] dark:text-[#E3E2DF] block">

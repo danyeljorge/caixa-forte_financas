@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Download, Share, Smartphone, X } from "lucide-react";
+import Image from "next/image";
+import { Download, Share, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -104,8 +105,14 @@ export function PwaInstallBanner() {
     <div className="fixed bottom-4 left-4 right-4 z-50 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[400px] animate-in fade-in-0 slide-in-from-bottom-3 duration-200">
       <div className="rounded-2xl border border-[#D1C4C1]/80 bg-white/95 p-3.5 shadow-[0_10px_30px_rgba(20,16,16,0.12)] backdrop-blur-md dark:border-[#4E4543] dark:bg-[#1B1C1A]/95">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#141010] text-white shadow-sm dark:bg-[#E3E2DF] dark:text-[#121412]">
-            <Smartphone className="h-5 w-5" />
+          <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-[#141010] shadow-sm">
+            <Image
+              src="/icons/icon-192x192.png"
+              alt="Caixa Forte"
+              width={44}
+              height={44}
+              className="h-full w-full object-cover"
+            />
           </div>
 
           <div className="min-w-0 flex-1">

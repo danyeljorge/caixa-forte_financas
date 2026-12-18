@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, Loader2, ShieldCheck } from "lucide-react";
+import { Lock, Mail, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,8 +48,14 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-[#FAF9F5] px-4 py-8">
       <div className="w-full max-w-sm space-y-6">
         <div className="flex flex-col items-center text-center">
-          <div className="h-14 w-14 rounded-2xl bg-[#141010] text-white flex items-center justify-center shadow-md">
-            <ShieldCheck className="h-7 w-7" />
+          <div className="h-14 w-14 rounded-2xl overflow-hidden bg-[#141010] shadow-md">
+            <Image
+              src="/icons/icon-192x192.png"
+              alt="Caixa Forte"
+              width={56}
+              height={56}
+              className="h-full w-full object-cover"
+            />
           </div>
           <h1 className="mt-4 font-headline text-2xl font-bold tracking-tight text-[#1B1C1A]">
             CAIXA FORTE
