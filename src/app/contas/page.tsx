@@ -62,6 +62,7 @@ const CATEGORIES = [
   "Saúde",
   "Educação",
   "Assinaturas",
+  "Investimento",
   "Outros",
 ];
 

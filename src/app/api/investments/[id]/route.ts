@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  checkAccountBalanceForInvestment,
+  invalidateEnsuredMonth,
+  recordInvestmentInflow,
+  recordInvestmentOutflow,
+} from "@/lib/finance";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/session";
 
@@ -26,7 +32,7 @@ export async function PATCH(
     const { id } = await context.params;
     const existing = await prisma.investment.findFirst({
       where: { id, userId },
-      select: { id: true },
+      select: { id: true, name: true, currentBalance: true },
     });
     if (!existing) {
       return NextResponse.json(
@@ -42,6 +48,71 @@ export async function PATCH(
         { error: parsed.error.issues[0]?.message ?? "Dados inválidos" },
         { status: 400 }
       );
+    }
+
+    const diff =
+      parsed.data.currentBalance !== undefined
+        ? Number((parsed.data.currentBalance - Number(existing.currentBalance)).toFixed(2))
+        : 0;
+
+    if (diff > 0) {
+      const balanceCheck = await checkAccountBalanceForInvestment(userId, diff);
+      if (!balanceCheck.ok) {
+        return NextResponse.json(
+          {
+            error: "Sem saldo na conta",
+            availableBalance: balanceCheck.freeBalance,
+          },
+          { status: 400 }
+        );
+      }
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const inv = await tx.investment.update({
+          where: { id },
+          data: parsed.data,
+        });
+        await recordInvestmentOutflow(
+          tx,
+          userId,
+          parsed.data.name ?? existing.name,
+          diff,
+          balanceCheck.referenceMonth
+        );
+        return inv;
+      });
+
+      invalidateEnsuredMonth(userId);
+
+      return NextResponse.json({
+        ...updated,
+        currentBalance: Number(updated.currentBalance),
+        monthlyDeposit: Number(updated.monthlyDeposit),
+        expectedAnnualRate: Number(updated.expectedAnnualRate),
+      });
+    }
+
+    if (diff < 0) {
+      const updated = await prisma.$transaction(async (tx) => {
+        const inv = await tx.investment.update({
+          where: { id },
+          data: parsed.data,
+        });
+        await recordInvestmentInflow(
+          tx,
+          userId,
+          parsed.data.name ?? existing.name,
+          Math.abs(diff)
+        );
+        return inv;
+      });
+
+      return NextResponse.json({
+        ...updated,
+        currentBalance: Number(updated.currentBalance),
+        monthlyDeposit: Number(updated.monthlyDeposit),
+        expectedAnnualRate: Number(updated.expectedAnnualRate),
+      });
     }
 
     const updated = await prisma.investment.update({

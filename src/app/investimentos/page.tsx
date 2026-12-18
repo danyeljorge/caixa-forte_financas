@@ -2,7 +2,17 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Plus, Pencil, Trash2, TrendingUp, Building2, Loader2, CandlestickChart } from "lucide-react";
+import {
+  Plus,
+  Minus,
+  Pencil,
+  Trash2,
+  TrendingUp,
+  Building2,
+  Loader2,
+  CandlestickChart,
+  Wallet,
+} from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, getCurrentReferenceMonth } from "@/lib/utils";
 import { getCached, invalidateCache, setCached } from "@/lib/client-cache";
 
 interface InvestmentItem {
@@ -53,6 +63,7 @@ function simulateCompoundGrowth(
 
 export default function InvestimentosPage() {
   const [investments, setInvestments] = React.useState<InvestmentItem[]>([]);
+  const [freeBalance, setFreeBalance] = React.useState<number | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [groupBy, setGroupBy] = React.useState<"institution" | "type">("institution");
   const [projectionMonths, setProjectionMonths] = React.useState(24);
@@ -68,6 +79,30 @@ export default function InvestimentosPage() {
   const [expectedAnnualRate, setExpectedAnnualRate] = React.useState("11.5");
   const [targetMonths, setTargetMonths] = React.useState("24");
   const [saving, setSaving] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
+
+  // Move (Aportar / Resgatar) modal state
+  const [moveModalOpen, setMoveModalOpen] = React.useState(false);
+  const [movingInv, setMovingInv] = React.useState<InvestmentItem | null>(null);
+  const [moveType, setMoveType] = React.useState<"DEPOSIT" | "WITHDRAW">("DEPOSIT");
+  const [moveAmount, setMoveAmount] = React.useState("");
+  const [moveError, setMoveError] = React.useState<string | null>(null);
+  const [moving, setMoving] = React.useState(false);
+
+  const loadAccountBalance = React.useCallback(async () => {
+    try {
+      const month = getCurrentReferenceMonth();
+      const res = await fetch(`/api/dashboard?month=${month}`);
+      if (res.ok) {
+        const json = (await res.json()) as { freeBalance?: number };
+        if (typeof json.freeBalance === "number") {
+          setFreeBalance(json.freeBalance);
+        }
+      }
+    } catch {
+      // ignore non-critical balance preview error
+    }
+  }, []);
 
   const loadInvestments = React.useCallback(async () => {
     const cached = getCached<InvestmentItem[]>("investments");
@@ -91,7 +126,8 @@ export default function InvestimentosPage() {
 
   React.useEffect(() => {
     loadInvestments();
-  }, [loadInvestments]);
+    loadAccountBalance();
+  }, [loadInvestments, loadAccountBalance]);
 
   function openNew() {
     setEditing(null);
@@ -102,6 +138,7 @@ export default function InvestimentosPage() {
     setMonthlyDeposit("");
     setExpectedAnnualRate("11.5");
     setTargetMonths("24");
+    setFormError(null);
     setModalOpen(true);
   }
 
@@ -114,12 +151,33 @@ export default function InvestimentosPage() {
     setMonthlyDeposit(String(inv.monthlyDeposit));
     setExpectedAnnualRate(String(inv.expectedAnnualRate));
     setTargetMonths(String(inv.targetMonths));
+    setFormError(null);
     setModalOpen(true);
+  }
+
+  function openMove(inv: InvestmentItem, initialType: "DEPOSIT" | "WITHDRAW") {
+    setMovingInv(inv);
+    setMoveType(initialType);
+    setMoveAmount(
+      initialType === "DEPOSIT" && inv.monthlyDeposit > 0
+        ? String(inv.monthlyDeposit)
+        : ""
+    );
+    setMoveError(null);
+    setMoveModalOpen(true);
+  }
+
+  function invalidateRelatedCaches() {
+    invalidateCache("investments");
+    invalidateCache("dashboard:");
+    invalidateCache("bills:");
+    invalidateCache("incomes");
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
+    setFormError(null);
     try {
       const payload = {
         name,
@@ -141,22 +199,57 @@ export default function InvestimentosPage() {
       );
 
       if (res.ok) {
-        invalidateCache("investments");
-        invalidateCache("dashboard:");
+        invalidateRelatedCaches();
         setModalOpen(false);
-        await loadInvestments();
+        await Promise.all([loadInvestments(), loadAccountBalance()]);
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setFormError(data.error ?? "Erro ao salvar investimento");
       }
     } finally {
       setSaving(false);
     }
   }
 
+  async function handleMove(e: React.FormEvent) {
+    e.preventDefault();
+    if (!movingInv) return;
+    setMoving(true);
+    setMoveError(null);
+    try {
+      const parsedAmount = parseFloat(moveAmount || "0");
+      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+        setMoveError("Informe um valor maior que zero.");
+        return;
+      }
+
+      const res = await fetch(`/api/investments/${movingInv.id}/move`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: moveType,
+          amount: parsedAmount,
+        }),
+      });
+
+      if (res.ok) {
+        invalidateRelatedCaches();
+        setMoveModalOpen(false);
+        await Promise.all([loadInvestments(), loadAccountBalance()]);
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setMoveError(data.error ?? "Erro ao movimentar investimento");
+      }
+    } finally {
+      setMoving(false);
+    }
+  }
+
   async function handleDelete(id: string) {
     if (!confirm("Remover este ativo da carteira?")) return;
     await fetch(`/api/investments/${id}`, { method: "DELETE" });
-    invalidateCache("investments");
-    invalidateCache("dashboard:");
-    await loadInvestments();
+    invalidateRelatedCaches();
+    await Promise.all([loadInvestments(), loadAccountBalance()]);
   }
 
   const totalCurrent = investments.reduce((acc, i) => acc + i.currentBalance, 0);
@@ -188,6 +281,21 @@ export default function InvestimentosPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {freeBalance !== null && (
+              <div className="flex items-center gap-1.5 rounded-full border border-[#D1C4C1]/70 bg-[#FAF9F5] px-3 py-1.5 text-xs dark:border-[#4E4543] dark:bg-[#1B1C1A]">
+                <Wallet className="h-3.5 w-3.5 text-[#0E7C5B]" />
+                <span className="text-[#4E4543] dark:text-[#9A8E8B]">Saldo em conta:</span>
+                <span
+                  className={`font-semibold tabular-nums ${
+                    freeBalance >= 0
+                      ? "text-[#0E7C5B] dark:text-[#6EE7B7]"
+                      : "text-[#BA1A1A] dark:text-[#FFB4AB]"
+                  }`}
+                >
+                  {formatCurrency(freeBalance)}
+                </span>
+              </div>
+            )}
             <Link href="/investimentos/bolsa">
               <Button variant="outline">
                 <CandlestickChart className="h-4 w-4 text-[#0E7C5B]" /> Bolsa & Ações
@@ -337,10 +445,30 @@ export default function InvestimentosPage() {
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold tabular-nums">
+                        <div className="flex items-center gap-1.5 sm:gap-2">
+                          <span className="mr-1 text-sm font-semibold tabular-nums">
                             {formatCurrency(inv.currentBalance)}
                           </span>
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            onClick={() => openMove(inv, "DEPOSIT")}
+                            title="Adicionar valor (Aportar)"
+                            aria-label="Adicionar valor"
+                            className="h-8 w-8 border-[#0E7C5B]/40 text-[#0E7C5B] hover:bg-[#E3F5EE] dark:text-[#6EE7B7] dark:hover:bg-[#0E7C5B]/20"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            onClick={() => openMove(inv, "WITHDRAW")}
+                            title="Remover valor (Resgatar)"
+                            aria-label="Remover valor"
+                            className="h-8 w-8 border-[#AC3400]/30 text-[#AC3400] hover:bg-[#FFEDE8] dark:text-[#FFB4AB] dark:hover:bg-[#AC3400]/20"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </Button>
                           <Button
                             size="icon"
                             variant="ghost"
@@ -375,6 +503,21 @@ export default function InvestimentosPage() {
         title={editing ? "Editar Ativo" : "Novo Investimento"}
       >
         <form onSubmit={handleSave} className="space-y-4">
+          {formError && (
+            <div className="rounded-xl border border-[#BA1A1A]/30 bg-[#FFDAD6] px-3.5 py-2.5 text-xs font-medium text-[#93000A] dark:border-[#FFB4AB]/30 dark:bg-[#93000A]/30 dark:text-[#FFB4AB]">
+              {formError}
+            </div>
+          )}
+          {freeBalance !== null && (
+            <div className="flex items-center justify-between rounded-xl border border-[#D1C4C1]/60 bg-[#FAF9F5] px-3 py-2 text-xs dark:border-[#4E4543] dark:bg-[#1F201E]">
+              <span className="text-[#4E4543] dark:text-[#9A8E8B]">
+                Saldo disponível em conta:
+              </span>
+              <span className="font-semibold tabular-nums text-[#0E7C5B] dark:text-[#6EE7B7]">
+                {formatCurrency(freeBalance)}
+              </span>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label>Nome do ativo</Label>
             <Input
@@ -471,6 +614,129 @@ export default function InvestimentosPage() {
             </Button>
           </div>
         </form>
+      </Dialog>
+
+      {/* Modal Movimentar (Adicionar / Remover) */}
+      <Dialog
+        open={moveModalOpen}
+        onClose={() => setMoveModalOpen(false)}
+        title={movingInv ? `Movimentar: ${movingInv.name}` : "Movimentar Investimento"}
+      >
+        {movingInv && (
+          <form onSubmit={handleMove} className="space-y-4">
+            {moveError && (
+              <div className="rounded-xl border border-[#BA1A1A]/30 bg-[#FFDAD6] px-3.5 py-2.5 text-xs font-medium text-[#93000A] dark:border-[#FFB4AB]/30 dark:bg-[#93000A]/30 dark:text-[#FFB4AB]">
+                {moveError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#D1C4C1]/60 bg-[#FAF9F5] p-1 dark:border-[#4E4543] dark:bg-[#121412]">
+              <button
+                type="button"
+                onClick={() => {
+                  setMoveType("DEPOSIT");
+                  setMoveError(null);
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors ${
+                  moveType === "DEPOSIT"
+                    ? "bg-[#0E7C5B] text-white"
+                    : "text-[#4E4543] dark:text-[#9A8E8B]"
+                }`}
+              >
+                <Plus className="h-3.5 w-3.5" /> Adicionar (Aporte)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoveType("WITHDRAW");
+                  setMoveError(null);
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors ${
+                  moveType === "WITHDRAW"
+                    ? "bg-[#AC3400] text-white"
+                    : "text-[#4E4543] dark:text-[#9A8E8B]"
+                }`}
+              >
+                <Minus className="h-3.5 w-3.5" /> Remover (Resgate)
+              </button>
+            </div>
+
+            <div className="space-y-1.5 rounded-xl border border-[#D1C4C1]/60 bg-[#FAF9F5] px-3.5 py-2.5 text-xs dark:border-[#4E4543] dark:bg-[#1F201E]">
+              <div className="flex items-center justify-between">
+                <span className="text-[#4E4543] dark:text-[#9A8E8B]">
+                  Saldo atual no ativo:
+                </span>
+                <span className="font-semibold tabular-nums text-[#1B1C1A] dark:text-[#E3E2DF]">
+                  {formatCurrency(movingInv.currentBalance)}
+                </span>
+              </div>
+              {freeBalance !== null && (
+                <div className="flex items-center justify-between">
+                  <span className="text-[#4E4543] dark:text-[#9A8E8B]">
+                    Saldo disponível em conta:
+                  </span>
+                  <span
+                    className={`font-semibold tabular-nums ${
+                      freeBalance >= 0
+                        ? "text-[#0E7C5B] dark:text-[#6EE7B7]"
+                        : "text-[#BA1A1A] dark:text-[#FFB4AB]"
+                    }`}
+                  >
+                    {formatCurrency(freeBalance)}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label>
+                  {moveType === "DEPOSIT" ? "Valor a adicionar (R$)" : "Valor a remover (R$)"}
+                </Label>
+                {moveType === "DEPOSIT" && movingInv.monthlyDeposit > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setMoveAmount(String(movingInv.monthlyDeposit))}
+                    className="text-[11px] font-medium text-[#0E7C5B] hover:underline dark:text-[#6EE7B7]"
+                  >
+                    Usar aporte mensal ({formatCurrency(movingInv.monthlyDeposit)})
+                  </button>
+                )}
+              </div>
+              <Input
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                placeholder="0,00"
+                value={moveAmount}
+                onChange={(e) => setMoveAmount(e.target.value)}
+              />
+              <p className="text-[11px] text-[#7F7572] dark:text-[#9A8E8B]">
+                {moveType === "DEPOSIT"
+                  ? "O valor será descontado do saldo em conta e registrado no extrato como Investimento (pago)."
+                  : "O valor será subtraído do ativo e devolvido ao saldo da conta."}
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setMoveModalOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={moving}>
+                {moving
+                  ? "Processando..."
+                  : moveType === "DEPOSIT"
+                  ? "Adicionar valor"
+                  : "Remover valor"}
+              </Button>
+            </div>
+          </form>
+        )}
       </Dialog>
     </AppShell>
   );

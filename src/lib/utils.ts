@@ -33,6 +33,16 @@ export function getCurrentReferenceMonth(): string {
   return `${year}-${month}`;
 }
 
+export function getCurrentDaySP(): number {
+  const now = new Date();
+  const dayStr = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+  }).format(now);
+  const parsed = parseInt(dayStr, 10);
+  return Number.isFinite(parsed) && parsed >= 1 && parsed <= 31 ? parsed : now.getUTCDate();
+}
+
 export function formatReferenceMonth(referenceMonth: string): string {
   const [yearStr, monthStr] = referenceMonth.split("-");
   const year = Number(yearStr);

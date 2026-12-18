@@ -1,5 +1,11 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { buildDueDateForMonth, getMonthDateRange } from "@/lib/utils";
+import {
+  buildDueDateForMonth,
+  getCurrentDaySP,
+  getCurrentReferenceMonth,
+  getMonthDateRange,
+} from "@/lib/utils";
 
 const ensuredMonthKeys = new Set<string>();
 
@@ -197,4 +203,69 @@ export async function getMonthlyDashboardData(
       assetsCount: investments.length,
     },
   };
+}
+
+export async function checkAccountBalanceForInvestment(
+  userId: string,
+  amount: number,
+  referenceMonth = getCurrentReferenceMonth()
+): Promise<{ ok: boolean; freeBalance: number; referenceMonth: string }> {
+  const dashboard = await getMonthlyDashboardData(referenceMonth, userId);
+  const ok = Math.round((amount - dashboard.freeBalance) * 100) <= 0;
+  return {
+    ok,
+    freeBalance: dashboard.freeBalance,
+    referenceMonth,
+  };
+}
+
+export async function recordInvestmentOutflow(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  investmentName: string,
+  amount: number,
+  referenceMonth = getCurrentReferenceMonth()
+) {
+  const bill = await tx.monthlyBill.create({
+    data: {
+      userId,
+      title: `Investimento: ${investmentName}`,
+      amount,
+      dueDay: getCurrentDaySP(),
+      category: "Investimento",
+      isRecurring: false,
+      referenceMonth,
+    },
+  });
+
+  await tx.billPayment.create({
+    data: {
+      billId: bill.id,
+      referenceMonth,
+      isPaid: true,
+      paidAt: new Date(),
+      paidAmount: amount,
+    },
+  });
+
+  return bill;
+}
+
+export async function recordInvestmentInflow(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  investmentName: string,
+  amount: number,
+  referenceMonth = getCurrentReferenceMonth()
+) {
+  return tx.income.create({
+    data: {
+      userId,
+      title: `Resgate Investimento: ${investmentName}`,
+      amount,
+      expectedDay: getCurrentDaySP(),
+      isRecurring: false,
+      referenceMonth,
+    },
+  });
 }

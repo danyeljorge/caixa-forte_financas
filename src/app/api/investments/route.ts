@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  checkAccountBalanceForInvestment,
+  invalidateEnsuredMonth,
+  recordInvestmentOutflow,
+} from "@/lib/finance";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/session";
 
@@ -52,6 +57,51 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message ?? "Dados inválidos" },
         { status: 400 }
+      );
+    }
+
+    if (parsed.data.currentBalance > 0) {
+      const balanceCheck = await checkAccountBalanceForInvestment(
+        userId,
+        parsed.data.currentBalance
+      );
+      if (!balanceCheck.ok) {
+        return NextResponse.json(
+          {
+            error: "Sem saldo na conta",
+            availableBalance: balanceCheck.freeBalance,
+          },
+          { status: 400 }
+        );
+      }
+
+      const created = await prisma.$transaction(async (tx) => {
+        const inv = await tx.investment.create({
+          data: {
+            userId,
+            ...parsed.data,
+          },
+        });
+        await recordInvestmentOutflow(
+          tx,
+          userId,
+          parsed.data.name,
+          parsed.data.currentBalance,
+          balanceCheck.referenceMonth
+        );
+        return inv;
+      });
+
+      invalidateEnsuredMonth(userId);
+
+      return NextResponse.json(
+        {
+          ...created,
+          currentBalance: Number(created.currentBalance),
+          monthlyDeposit: Number(created.monthlyDeposit),
+          expectedAnnualRate: Number(created.expectedAnnualRate),
+        },
+        { status: 201 }
       );
     }
 
