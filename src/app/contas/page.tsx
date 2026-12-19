@@ -25,6 +25,10 @@ import {
   type ExpenseFormItem,
 } from "@/components/expense-dialog";
 import {
+  ConfirmDialog,
+  type ConfirmDialogState,
+} from "@/components/confirm-dialog";
+import {
   cn,
   formatCurrency,
   formatDateBR,
@@ -84,6 +88,8 @@ export default function ContasPage() {
   const [expenseModalOpen, setExpenseModalOpen] = React.useState(false);
   const [editingExpense, setEditingExpense] =
     React.useState<ExpenseFormItem | null>(null);
+  const [confirmState, setConfirmState] =
+    React.useState<ConfirmDialogState | null>(null);
 
   // Income modal state
   const [incomeModalOpen, setIncomeModalOpen] = React.useState(false);
@@ -197,10 +203,19 @@ export default function ContasPage() {
     }
   }
 
-  async function deleteIncome(id: string) {
-    if (!confirm("Excluir esta fonte de renda?")) return;
-    await fetch(`/api/incomes/${id}`, { method: "DELETE" });
-    await loadAll(month);
+  function deleteIncome(id: string) {
+    setConfirmState({
+      title: "Excluir fonte de renda",
+      description: "Tem certeza que deseja excluir esta fonte de renda?",
+      confirmLabel: "Excluir",
+      variant: "destructive",
+      onConfirm: async () => {
+        await fetch(`/api/incomes/${id}`, { method: "DELETE" });
+        invalidateCache("dashboard:");
+        invalidateCache("incomes");
+        await loadAll(month);
+      },
+    });
   }
 
   function openNewBill() {
@@ -256,41 +271,56 @@ export default function ContasPage() {
     }
   }
 
-  async function deleteBill(id: string) {
-    if (!confirm("Excluir esta conta?")) return;
-    await fetch(`/api/bills/${id}`, { method: "DELETE" });
-    invalidateCache("dashboard:");
-    invalidateCache("bills:");
-    await loadAll(month);
-  }
-
-  async function deleteExpense(id: string) {
-    if (!confirm("Excluir este gasto?")) return;
-    await fetch(`/api/expenses/${id}`, { method: "DELETE" });
-    invalidateCache("dashboard:");
-    invalidateCache("expenses:");
-    await loadAll(month);
-  }
-
-  async function convertBillToExpense(bill: BillItem) {
-    if (
-      !confirm(
-        `Converter "${bill.title}" em gasto avulso? A conta será movida para Gastos Avulsos.`
-      )
-    ) {
-      return;
-    }
-    const res = await fetch(`/api/bills/${bill.id}/convert-to-expense`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ referenceMonth: month }),
+  function deleteBill(id: string) {
+    setConfirmState({
+      title: "Excluir conta",
+      description: "Tem certeza que deseja excluir esta conta?",
+      confirmLabel: "Excluir",
+      variant: "destructive",
+      onConfirm: async () => {
+        await fetch(`/api/bills/${id}`, { method: "DELETE" });
+        invalidateCache("dashboard:");
+        invalidateCache("bills:");
+        await loadAll(month);
+      },
     });
-    if (res.ok) {
-      invalidateCache("dashboard:");
-      invalidateCache("bills:");
-      invalidateCache("expenses:");
-      await loadAll(month);
-    }
+  }
+
+  function deleteExpense(id: string) {
+    setConfirmState({
+      title: "Excluir gasto",
+      description: "Tem certeza que deseja excluir este gasto avulso?",
+      confirmLabel: "Excluir",
+      variant: "destructive",
+      onConfirm: async () => {
+        await fetch(`/api/expenses/${id}`, { method: "DELETE" });
+        invalidateCache("dashboard:");
+        invalidateCache("expenses:");
+        await loadAll(month);
+      },
+    });
+  }
+
+  function convertBillToExpense(bill: BillItem) {
+    setConfirmState({
+      title: "Converter conta em gasto",
+      description: `Deseja mover "${bill.title}" para Gastos Avulsos? Ela deixará de ser uma conta fixa e continuará descontada do seu saldo.`,
+      confirmLabel: "Confirmar",
+      variant: "convert",
+      onConfirm: async () => {
+        const res = await fetch(`/api/bills/${bill.id}/convert-to-expense`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ referenceMonth: month }),
+        });
+        if (res.ok) {
+          invalidateCache("dashboard:");
+          invalidateCache("bills:");
+          invalidateCache("expenses:");
+          await loadAll(month);
+        }
+      },
+    });
   }
 
   async function toggleBillPayment(paymentId: string) {
@@ -759,6 +789,11 @@ export default function ContasPage() {
             await loadAll(month);
           }
         }}
+      />
+
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
       />
     </AppShell>
   );

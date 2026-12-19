@@ -20,6 +20,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  ConfirmDialog,
+  type ConfirmDialogState,
+} from "@/components/confirm-dialog";
 import { formatCurrency, getCurrentReferenceMonth } from "@/lib/utils";
 import { getCached, invalidateCache, setCached } from "@/lib/client-cache";
 
@@ -88,6 +92,8 @@ export default function InvestimentosPage() {
   const [moveAmount, setMoveAmount] = React.useState("");
   const [moveError, setMoveError] = React.useState<string | null>(null);
   const [moving, setMoving] = React.useState(false);
+  const [confirmState, setConfirmState] =
+    React.useState<ConfirmDialogState | null>(null);
 
   const loadAccountBalance = React.useCallback(async () => {
     try {
@@ -245,11 +251,18 @@ export default function InvestimentosPage() {
     }
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Remover este ativo da carteira?")) return;
-    await fetch(`/api/investments/${id}`, { method: "DELETE" });
-    invalidateRelatedCaches();
-    await Promise.all([loadInvestments(), loadAccountBalance()]);
+  function handleDelete(id: string) {
+    setConfirmState({
+      title: "Remover ativo",
+      description: "Tem certeza que deseja remover este ativo da carteira?",
+      confirmLabel: "Remover",
+      variant: "destructive",
+      onConfirm: async () => {
+        await fetch(`/api/investments/${id}`, { method: "DELETE" });
+        invalidateRelatedCaches();
+        await Promise.all([loadInvestments(), loadAccountBalance()]);
+      },
+    });
   }
 
   const totalCurrent = investments.reduce((acc, i) => acc + i.currentBalance, 0);
@@ -738,6 +751,11 @@ export default function InvestimentosPage() {
           </form>
         )}
       </Dialog>
+
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
+      />
     </AppShell>
   );
 }

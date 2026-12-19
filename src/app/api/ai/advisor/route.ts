@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getMonthlyDashboardData } from "@/lib/finance";
+import { FINANCIAL_ADVISOR_SYSTEM_PROMPT } from "@/lib/advisor-prompt";
 import { requireUserId } from "@/lib/session";
 import { getCurrentReferenceMonth } from "@/lib/utils";
 import { getFreeOpenRouterModels } from "@/lib/openrouter-models";
@@ -85,15 +86,27 @@ export async function POST(req: NextRequest) {
     const month = parsed.data.month ?? getCurrentReferenceMonth();
     const dashboard = await getMonthlyDashboardData(month, userId);
 
-    const [bills, debts, investments] = await Promise.all([
+    const [incomes, bills, expenses, debts, investments] = await Promise.all([
+      prisma.income.findMany({
+        where: {
+          userId,
+          OR: [{ isRecurring: true }, { referenceMonth: month }],
+        },
+      }),
       prisma.monthlyBill.findMany({
-        where: { userId },
+        where: {
+          userId,
+          OR: [{ isRecurring: true }, { referenceMonth: month }],
+        },
         include: {
           payments: {
             where: { referenceMonth: month },
             take: 1,
           },
         },
+      }),
+      prisma.expense.findMany({
+        where: { userId, referenceMonth: month },
       }),
       prisma.debt.findMany({
         where: { userId },
@@ -109,6 +122,16 @@ export async function POST(req: NextRequest) {
       }),
     ]);
 
+    const incomesSummary = incomes.reduce(
+      (acc, inc) => {
+        const val = Number(inc.amount);
+        if (inc.isRecurring) acc.recorrente += val;
+        else acc.extraordinaria += val;
+        return acc;
+      },
+      { recorrente: 0, extraordinaria: 0 }
+    );
+
     const billsByCategory: Record<
       string,
       { total: number; pending: number; count: number }
@@ -123,6 +146,19 @@ export async function POST(req: NextRequest) {
       billsByCategory[cat].total += val;
       if (!isPaid) billsByCategory[cat].pending += val;
       billsByCategory[cat].count += 1;
+    }
+
+    const expensesByCategory: Record<
+      string,
+      { total: number; count: number }
+    > = {};
+    for (const exp of expenses) {
+      const cat = exp.category || "Outros";
+      if (!expensesByCategory[cat]) {
+        expensesByCategory[cat] = { total: 0, count: 0 };
+      }
+      expensesByCategory[cat].total += Number(exp.amount);
+      expensesByCategory[cat].count += 1;
     }
 
     const sanitizedDebts = debts
@@ -150,12 +186,16 @@ export async function POST(req: NextRequest) {
       mesReferencia: month,
       resumoMensal: {
         receitaTotal: Number(dashboard.totalIncome.toFixed(2)),
-        totalObrigacoesMes: Number(dashboard.totalObligations.toFixed(2)),
+        receitaRecorrente: Number(incomesSummary.recorrente.toFixed(2)),
+        receitaExtraordinaria: Number(incomesSummary.extraordinaria.toFixed(2)),
+        totalObrigacoesESaidasMes: Number(dashboard.totalObligations.toFixed(2)),
+        totalGastosAvulsos: Number(dashboard.totalExpenses.toFixed(2)),
         totalJaPago: Number(dashboard.totalPaid.toFixed(2)),
         saldoLivreReal: Number(dashboard.freeBalance.toFixed(2)),
         itensPendentesNoMes: dashboard.pendingCount,
       },
       contasPorCategoria: billsByCategory,
+      gastosAvulsosPorCategoria: expensesByCategory,
       dividasEmAbertoOuNegociadas: sanitizedDebts,
       carteiraInvestimentos: sanitizedInvestments,
     };
@@ -192,8 +232,7 @@ export async function POST(req: NextRequest) {
     const messages = [
       {
         role: "system",
-        content:
-          "Você é um consultor financeiro pessoal sênior, prático e direto, especialista em finanças pessoais no Brasil, além de dar dicas de investimento na B3 ou em outras abordagens de investimento (orçamento, quitação de dívidas/acordos Serasa, reserva de emergência e investimentos). Responda sempre em português do Brasil, usando markdown limpo, listas objetivas e números reais do contexto sanitizado fornecido. Nunca invente valores que não estão no contexto.",
+        content: FINANCIAL_ADVISOR_SYSTEM_PROMPT,
       },
       ...historyMessages,
       {
@@ -236,7 +275,7 @@ export async function POST(req: NextRequest) {
           body: JSON.stringify({
             model: candidateModel,
             temperature: 0.4,
-            max_tokens: 1500,
+            max_tokens: 2200,
             messages,
           }),
         }

@@ -31,6 +31,10 @@ import {
   type ExpenseFormItem,
 } from "@/components/expense-dialog";
 import {
+  ConfirmDialog,
+  type ConfirmDialogState,
+} from "@/components/confirm-dialog";
+import {
   cn,
   formatCurrency,
   formatDateBR,
@@ -77,6 +81,8 @@ export default function DashboardPage() {
   const [expenseModalOpen, setExpenseModalOpen] = React.useState(false);
   const [editingExpense, setEditingExpense] =
     React.useState<ExpenseFormItem | null>(null);
+  const [confirmState, setConfirmState] =
+    React.useState<ConfirmDialogState | null>(null);
   const [waLoading, setWaLoading] = React.useState(false);
   const [waFeedback, setWaFeedback] = React.useState<{
     type: "ok" | "err";
@@ -156,31 +162,33 @@ export default function DashboardPage() {
     }
   }
 
-  async function handleConvertBillToExpense(item: DashboardObligationItem) {
+  function handleConvertBillToExpense(item: DashboardObligationItem) {
     if (!item.billId) return;
-    if (
-      !confirm(
-        `Converter "${item.title}" em gasto avulso? A conta será movida para Gastos Avulsos.`
-      )
-    ) {
-      return;
-    }
-    setTogglingId(item.id);
-    try {
-      const res = await fetch(`/api/bills/${item.billId}/convert-to-expense`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ referenceMonth: month }),
-      });
-      if (res.ok) {
-        invalidateCache("dashboard:");
-        invalidateCache("bills:");
-        invalidateCache("expenses:");
-        await loadDashboard(month);
-      }
-    } finally {
-      setTogglingId(null);
-    }
+    const billId = item.billId;
+    setConfirmState({
+      title: "Converter conta em gasto",
+      description: `Deseja mover "${item.title}" para Gastos Avulsos? Ela deixará de ser uma conta fixa e continuará descontada do seu saldo.`,
+      confirmLabel: "Confirmar",
+      variant: "convert",
+      onConfirm: async () => {
+        setTogglingId(item.id);
+        try {
+          const res = await fetch(`/api/bills/${billId}/convert-to-expense`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ referenceMonth: month }),
+          });
+          if (res.ok) {
+            invalidateCache("dashboard:");
+            invalidateCache("bills:");
+            invalidateCache("expenses:");
+            await loadDashboard(month);
+          }
+        } finally {
+          setTogglingId(null);
+        }
+      },
+    });
   }
 
   async function handleTestWhatsApp() {
@@ -797,6 +805,11 @@ export default function DashboardPage() {
             await loadDashboard(month);
           }
         }}
+      />
+
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
       />
     </AppShell>
   );

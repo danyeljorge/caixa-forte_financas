@@ -18,6 +18,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  ConfirmDialog,
+  type ConfirmDialogState,
+} from "@/components/confirm-dialog";
 import { cn, formatCurrency, formatDateBR } from "@/lib/utils";
 import { getCached, invalidateCache, setCached } from "@/lib/client-cache";
 
@@ -56,6 +60,8 @@ const STATUS_BADGE: Record<
 export default function DividasPage() {
   const [debts, setDebts] = React.useState<DebtItem[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [confirmState, setConfirmState] =
+    React.useState<ConfirmDialogState | null>(null);
   const [expandedIds, setExpandedIds] = React.useState<Record<string, boolean>>({});
 
   // Nova dívida
@@ -239,12 +245,19 @@ export default function DividasPage() {
     await loadDebts();
   }
 
-  async function deleteDebt(id: string) {
-    if (!confirm("Excluir esta dívida e todas as suas parcelas?")) return;
-    await fetch(`/api/debts/${id}`, { method: "DELETE" });
-    invalidateCache("debts");
-    invalidateCache("dashboard:");
-    await loadDebts();
+  function deleteDebt(id: string) {
+    setConfirmState({
+      title: "Excluir dívida",
+      description: "Tem certeza que deseja excluir esta dívida e todas as suas parcelas?",
+      confirmLabel: "Excluir",
+      variant: "destructive",
+      onConfirm: async () => {
+        await fetch(`/api/debts/${id}`, { method: "DELETE" });
+        invalidateCache("debts");
+        invalidateCache("dashboard:");
+        await loadDebts();
+      },
+    });
   }
 
   const totalOpenOriginal = debts
@@ -739,6 +752,11 @@ export default function DividasPage() {
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
+      />
     </AppShell>
   );
 }
