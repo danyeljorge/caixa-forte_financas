@@ -11,6 +11,7 @@ import {
   Banknote,
   Receipt,
   Wallet,
+  ArrowRightLeft,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -271,6 +272,27 @@ export default function ContasPage() {
     await loadAll(month);
   }
 
+  async function convertBillToExpense(bill: BillItem) {
+    if (
+      !confirm(
+        `Converter "${bill.title}" em gasto avulso? A conta será movida para Gastos Avulsos.`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/bills/${bill.id}/convert-to-expense`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ referenceMonth: month }),
+    });
+    if (res.ok) {
+      invalidateCache("dashboard:");
+      invalidateCache("bills:");
+      invalidateCache("expenses:");
+      await loadAll(month);
+    }
+  }
+
   async function toggleBillPayment(paymentId: string) {
     await fetch(`/api/bill-payments/${paymentId}/toggle`, { method: "PATCH" });
     invalidateCache("dashboard:");
@@ -463,6 +485,15 @@ export default function ContasPage() {
                             )}
                           </Button>
                         )}
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => convertBillToExpense(bill)}
+                          title="Converter em gasto avulso"
+                          aria-label="Converter em gasto avulso"
+                        >
+                          <ArrowRightLeft className="h-3.5 w-3.5 text-[#B45309]" />
+                        </Button>
                         <Button
                           size="icon"
                           variant="ghost"

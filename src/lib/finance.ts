@@ -48,6 +48,7 @@ export async function ensureMonthBillPayments(
 
 export interface DashboardObligationItem {
   id: string;
+  billId?: string;
   kind: "BILL" | "DEBT_INSTALLMENT" | "EXPENSE";
   title: string;
   subtitle: string;
@@ -117,6 +118,7 @@ export async function getMonthlyDashboardData(
     const dueDate = buildDueDateForMonth(referenceMonth, bp.bill.dueDay);
     return {
       id: bp.id,
+      billId: bp.billId,
       kind: "BILL",
       title: bp.bill.title,
       subtitle: bp.bill.category,

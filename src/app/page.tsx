@@ -20,6 +20,7 @@ import {
   Wallet,
   Pencil,
   Trash2,
+  ArrowRightLeft,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
@@ -147,6 +148,33 @@ export default function DashboardPage() {
       const res = await fetch(`/api/expenses/${id}`, { method: "DELETE" });
       if (res.ok) {
         invalidateCache("dashboard:");
+        invalidateCache("expenses:");
+        await loadDashboard(month);
+      }
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
+  async function handleConvertBillToExpense(item: DashboardObligationItem) {
+    if (!item.billId) return;
+    if (
+      !confirm(
+        `Converter "${item.title}" em gasto avulso? A conta será movida para Gastos Avulsos.`
+      )
+    ) {
+      return;
+    }
+    setTogglingId(item.id);
+    try {
+      const res = await fetch(`/api/bills/${item.billId}/convert-to-expense`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ referenceMonth: month }),
+      });
+      if (res.ok) {
+        invalidateCache("dashboard:");
+        invalidateCache("bills:");
         invalidateCache("expenses:");
         await loadDashboard(month);
       }
@@ -710,28 +738,43 @@ export default function DashboardPage() {
                             </Button>
                           </div>
                         ) : (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={item.isPaid ? "emerald" : "outline"}
-                            disabled={isBusy}
-                            onClick={() => handleToggle(item)}
-                            className="min-w-[118px]"
-                          >
-                            {isBusy ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : item.isPaid ? (
-                              <>
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                Pago
-                              </>
-                            ) : (
-                              <>
-                                <Circle className="h-3.5 w-3.5" />
-                                Marcar pago
-                              </>
+                          <div className="flex items-center gap-1.5">
+                            {item.kind === "BILL" && item.billId && (
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                disabled={isBusy}
+                                onClick={() => handleConvertBillToExpense(item)}
+                                title="Converter em gasto avulso"
+                                aria-label="Converter em gasto avulso"
+                              >
+                                <ArrowRightLeft className="h-3.5 w-3.5 text-[#B45309]" />
+                              </Button>
                             )}
-                          </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={item.isPaid ? "emerald" : "outline"}
+                              disabled={isBusy}
+                              onClick={() => handleToggle(item)}
+                              className="min-w-[118px]"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : item.isPaid ? (
+                                <>
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  Pago
+                                </>
+                              ) : (
+                                <>
+                                  <Circle className="h-3.5 w-3.5" />
+                                  Marcar pago
+                                </>
+                              )}
+                            </Button>
+                          </div>
                         )}
                       </div>
                     </div>
