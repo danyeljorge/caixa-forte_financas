@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getMonthlyDashboardData } from "@/lib/finance";
+import { getGoalsOverview } from "@/lib/goals";
+import { getPlanningProjection } from "@/lib/planning";
 import { FINANCIAL_ADVISOR_SYSTEM_PROMPT } from "@/lib/advisor-prompt";
 import { requireUserId } from "@/lib/session";
 import { getCurrentReferenceMonth } from "@/lib/utils";
@@ -84,7 +86,11 @@ export async function POST(req: NextRequest) {
     }
 
     const month = parsed.data.month ?? getCurrentReferenceMonth();
-    const dashboard = await getMonthlyDashboardData(month, userId);
+    const [dashboard, goalsOverview, planningProjection] = await Promise.all([
+      getMonthlyDashboardData(month, userId),
+      getGoalsOverview(userId),
+      getPlanningProjection(userId, 12),
+    ]);
 
     const [incomes, bills, expenses, debts, investments] = await Promise.all([
       prisma.income.findMany({
@@ -198,6 +204,47 @@ export async function POST(req: NextRequest) {
       gastosAvulsosPorCategoria: expensesByCategory,
       dividasEmAbertoOuNegociadas: sanitizedDebts,
       carteiraInvestimentos: sanitizedInvestments,
+      metasFinanceiras: {
+        resumo: goalsOverview.summary,
+        conflitoOrcamento: goalsOverview.budgetDistribution.hasConflict
+          ? {
+              capacidadeDisponivel: goalsOverview.budgetDistribution.effectiveCapacity,
+              totalPlanejado: goalsOverview.budgetDistribution.totalPlanned,
+              deficit: goalsOverview.budgetDistribution.deficit,
+            }
+          : null,
+        lista: goalsOverview.goals
+          .filter((g) => g.status === "IN_PROGRESS")
+          .slice(0, 10)
+          .map((g, idx) => ({
+            codigo: `META-${idx + 1}`,
+            categoria: g.category,
+            prioridade: g.priority,
+            valorObjetivo: g.targetAmount,
+            acumulado: g.metrics.accumulatedAmount,
+            restante: g.metrics.remainingAmount,
+            percentualConcluido: g.metrics.completionPercent,
+            aportePlanejadoMes: g.plannedMonthlyDeposit,
+            aporteNecessarioMes: g.metrics.requiredMonthlyDeposit,
+            situacao: g.metrics.classificationLabel,
+            previsaoConclusao: g.metrics.estimatedCompletionDate
+              ? g.metrics.estimatedCompletionDate.slice(0, 7)
+              : null,
+          })),
+      },
+      planejamentoFuturo12Meses: {
+        resumo: planningProjection.base.summary,
+        mesesComRiscoDeficit: planningProjection.base.months
+          .filter((m) => m.isNegativeRisk)
+          .map((m) => ({ mes: m.month, saldoFinal: m.finalBalance })),
+        oportunidadesIdentificadas: planningProjection.base.opportunities.map((o) => ({
+          tipo: o.type,
+          titulo: o.title,
+          mes: o.month,
+          valor: o.amount,
+        })),
+        cenariosSalvosQtd: planningProjection.scenarios.length,
+      },
     };
 
     const siteUrl =
@@ -245,18 +292,23 @@ export async function POST(req: NextRequest) {
       },
     ];
 
+    const freeModelsList = await getFreeOpenRouterModels();
     const RELIABLE_FREE_FALLBACKS = [
+      "openrouter/free",
       "meta-llama/llama-3.3-70b-instruct:free",
       "google/gemma-3-27b-it:free",
       "mistralai/mistral-small-3.1-24b-instruct:free",
-      "qwen/qwen3-14b:free",
-      "openrouter/free",
+      ...freeModelsList
+        .map((m) => m.id)
+        .filter((id) => id !== "openrouter/free" && id !== "qwen/qwen3-14b:free")
+        .slice(0, 6),
     ];
 
+    const uniqueFallbacks = Array.from(new Set(RELIABLE_FREE_FALLBACKS));
     const candidateModels =
       model === "openrouter/free"
-        ? RELIABLE_FREE_FALLBACKS
-        : [model, ...RELIABLE_FREE_FALLBACKS.filter((m) => m !== model)];
+        ? uniqueFallbacks
+        : [model, ...uniqueFallbacks.filter((m) => m !== model)];
 
     let lastErrorStatus = 502;
     let lastErrorMsg = "Não foi possível gerar uma análise no momento.";

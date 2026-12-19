@@ -16,6 +16,11 @@ const investmentSchema = z.object({
   monthlyDeposit: z.coerce.number().min(0),
   expectedAnnualRate: z.coerce.number().min(0).max(200),
   targetMonths: z.coerce.number().int().min(1).max(600).default(12),
+  createGoal: z.boolean().optional(),
+  goalCategory: z.string().max(80).optional(),
+  goalTargetAmount: z.coerce.number().positive().optional(),
+  goalTargetDate: z.string().nullable().optional(),
+  goalPriority: z.enum(["ESSENTIAL", "HIGH", "MEDIUM", "LOW"]).optional(),
 });
 
 export async function GET() {
@@ -60,10 +65,57 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (parsed.data.currentBalance > 0) {
+    const {
+      createGoal,
+      goalCategory,
+      goalTargetAmount,
+      goalTargetDate,
+      goalPriority,
+      ...invData
+    } = parsed.data;
+
+    const createLinkedGoal = async (
+      tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+      invId: string
+    ) => {
+      if (!createGoal) return;
+      const targetAmt =
+        goalTargetAmount ??
+        Math.max(
+          invData.currentBalance + invData.monthlyDeposit * invData.targetMonths,
+          invData.currentBalance || 1000
+        );
+      const goal = await tx.financialGoal.create({
+        data: {
+          userId,
+          name: invData.name,
+          category: goalCategory || "Objetivo personalizado",
+          targetAmount: targetAmt,
+          initialAmount: 0,
+          targetDate:
+            goalTargetDate && /^\d{4}-\d{2}-\d{2}$/.test(goalTargetDate)
+              ? new Date(`${goalTargetDate}T12:00:00.000Z`)
+              : null,
+          plannedMonthlyDeposit: invData.monthlyDeposit,
+          priority: goalPriority || "MEDIUM",
+          investmentId: invId,
+          useInvestmentReturn: true,
+        },
+      });
+      await tx.goalAllocation.create({
+        data: {
+          userId,
+          goalId: goal.id,
+          investmentId: invId,
+          allocatedAmount: invData.currentBalance,
+        },
+      });
+    };
+
+    if (invData.currentBalance > 0) {
       const balanceCheck = await checkAccountBalanceForInvestment(
         userId,
-        parsed.data.currentBalance
+        invData.currentBalance
       );
       if (!balanceCheck.ok) {
         return NextResponse.json(
@@ -79,16 +131,17 @@ export async function POST(req: NextRequest) {
         const inv = await tx.investment.create({
           data: {
             userId,
-            ...parsed.data,
+            ...invData,
           },
         });
         await recordInvestmentOutflow(
           tx,
           userId,
-          parsed.data.name,
-          parsed.data.currentBalance,
+          invData.name,
+          invData.currentBalance,
           balanceCheck.referenceMonth
         );
+        await createLinkedGoal(tx, inv.id);
         return inv;
       });
 
@@ -105,11 +158,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const created = await prisma.investment.create({
-      data: {
-        userId,
-        ...parsed.data,
-      },
+    const created = await prisma.$transaction(async (tx) => {
+      const inv = await tx.investment.create({
+        data: {
+          userId,
+          ...invData,
+        },
+      });
+      await createLinkedGoal(tx, inv.id);
+      return inv;
     });
 
     return NextResponse.json(

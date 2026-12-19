@@ -22,7 +22,6 @@ const FALLBACK_FREE_MODELS: FreeModelOption[] = [
   { id: "meta-llama/llama-3.3-70b-instruct:free", name: "Meta: Llama 3.3 70B Instruct (free)" },
   { id: "google/gemma-3-27b-it:free", name: "Google: Gemma 3 27B (free)" },
   { id: "mistralai/mistral-small-3.1-24b-instruct:free", name: "Mistral: Small 3.1 24B (free)" },
-  { id: "qwen/qwen3-14b:free", name: "Qwen: Qwen3 14B (free)" },
 ];
 
 export function isFreeOpenRouterModel(model: OpenRouterModelRaw): boolean {

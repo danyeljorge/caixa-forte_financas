@@ -21,6 +21,9 @@ import {
   Trash2,
   Menu,
   X,
+  Target,
+  CalendarRange,
+  Compass,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/providers";
@@ -37,6 +40,7 @@ const NAV_ITEMS = [
   { href: "/contas", label: "Contas", fullLabel: "Contas & Salário", icon: Receipt },
   { href: "/dividas", label: "Dívidas", fullLabel: "Dívidas & Serasa", icon: Handshake },
   { href: "/investimentos", label: "Invest.", fullLabel: "Investimentos", icon: TrendingUp },
+  { href: "/metas", label: "Plan.", fullLabel: "Planejamento", icon: Compass },
   { href: "/consultor", label: "IA", fullLabel: "Consultor IA", icon: Sparkles, hasDot: true },
 ];
 
@@ -148,7 +152,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <nav className="space-y-1 flex-1 overflow-y-auto pr-0.5">
             {NAV_ITEMS.map((item) => {
               const isActive =
-                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                item.href === "/"
+                  ? pathname === "/"
+                  : item.href === "/metas"
+                  ? pathname.startsWith("/metas") || pathname.startsWith("/planejamento")
+                  : pathname.startsWith(item.href);
               const Icon = item.icon;
               return (
                 <div key={item.href}>
@@ -199,6 +207,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       >
                         <CandlestickChart className="h-3.5 w-3.5 shrink-0 opacity-75" />
                         <span>Bolsa & Ações</span>
+                      </Link>
+                    </div>
+                  )}
+
+                  {/* Submenu de Planejamento */}
+                  {item.href === "/metas" && (
+                    <div className="mt-1.5 ml-4 pl-3 border-l border-[#D1C4C1]/70 dark:border-[#4E4543]/70 space-y-1">
+                      <Link
+                        href="/metas"
+                        onClick={() => isMobile && setMobileMenuOpen(false)}
+                        className={cn(
+                          "flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[12px] transition-colors",
+                          pathname.startsWith("/metas")
+                            ? "bg-[#E9E8E4] text-[#1B1C1A] font-semibold dark:bg-[#292A28] dark:text-[#E3E2DF]"
+                            : "text-[#4E4543] hover:bg-[#E9E8E4]/60 hover:text-[#1B1C1A] dark:text-[#9A8E8B] dark:hover:bg-[#292A28]/70 dark:hover:text-[#E3E2DF]"
+                        )}
+                      >
+                        <Target className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                        <span>Metas e Objetivos</span>
+                      </Link>
+                      <Link
+                        href="/planejamento"
+                        onClick={() => isMobile && setMobileMenuOpen(false)}
+                        className={cn(
+                          "flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[12px] transition-colors",
+                          pathname.startsWith("/planejamento")
+                            ? "bg-[#E9E8E4] text-[#1B1C1A] font-semibold dark:bg-[#292A28] dark:text-[#E3E2DF]"
+                            : "text-[#4E4543] hover:bg-[#E9E8E4]/60 hover:text-[#1B1C1A] dark:text-[#9A8E8B] dark:hover:bg-[#292A28]/70 dark:hover:text-[#E3E2DF]"
+                        )}
+                      >
+                        <CalendarRange className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                        <span>Previsão Financeira</span>
                       </Link>
                     </div>
                   )}

@@ -19,6 +19,55 @@ enum AgreementType {
   INSTALLMENTS
 }
 
+enum GoalPriority {
+  ESSENTIAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum GoalStatus {
+  IN_PROGRESS
+  PAUSED
+  COMPLETED
+  CANCELLED
+  ARCHIVED
+}
+
+enum GoalTransactionType {
+  CONTRIBUTION
+  WITHDRAWAL
+  EXTRAORDINARY
+  ADJUSTMENT
+}
+
+enum ScenarioType {
+  CUSTOM
+  CONSERVATIVE
+  INTERMEDIATE
+  OPTIMISTIC
+}
+
+enum ScenarioEventType {
+  INSTALLMENT_PURCHASE
+  CASH_PURCHASE
+  INCOME_INCREASE
+  INCOME_DECREASE
+  TEMPORARY_INCOME_LOSS
+  NEW_INCOME
+  NEW_RECURRING_EXPENSE
+  CANCEL_SUBSCRIPTION
+  EARLY_DEBT_PAYOFF
+  INCREASE_INVESTMENT
+  EMERGENCY_EXPENSE
+  BUDGET_CHANGE
+}
+
+enum EventFrequency {
+  ONCE
+  MONTHLY
+}
+
 model User {
   id             String        @id @default(cuid())
   name           String
@@ -31,6 +80,11 @@ model User {
   expenses       Expense[]
   debts          Debt[]
   investments    Investment[]
+  goals          FinancialGoal[]
+  goalTransactions GoalTransaction[]
+  goalAllocations  GoalAllocation[]
+  planningSettings FinancialPlanningSettings?
+  scenarios        FinancialScenario[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 }
@@ -129,6 +183,8 @@ model Investment {
   monthlyDeposit     Decimal  @db.Decimal(10, 2)
   expectedAnnualRate Decimal  @db.Decimal(10, 2)
   targetMonths       Int      @default(12)
+  goals              FinancialGoal[]
+  allocations        GoalAllocation[]
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -148,4 +204,116 @@ model Expense {
   updatedAt      DateTime @updatedAt
 
   @@index([userId, referenceMonth])
+}
+
+model FinancialGoal {
+  id                    String            @id @default(cuid())
+  userId                String
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                  String
+  description           String?
+  category              String
+  targetAmount          Decimal           @db.Decimal(12, 2)
+  initialAmount         Decimal           @default(0) @db.Decimal(12, 2)
+  startDate             DateTime          @default(now())
+  targetDate            DateTime?
+  plannedMonthlyDeposit Decimal           @default(0) @db.Decimal(12, 2)
+  priority              GoalPriority      @default(MEDIUM)
+  icon                  String            @default("Target")
+  color                 String            @default("#0E7C5B")
+  status                GoalStatus        @default(IN_PROGRESS)
+  investmentId          String?
+  investment            Investment?       @relation(fields: [investmentId], references: [id], onDelete: SetNull)
+  useInvestmentReturn   Boolean           @default(false)
+  emergencyMonths       Int?
+  essentialMonthlyCost  Decimal?          @db.Decimal(12, 2)
+  transactions          GoalTransaction[]
+  allocations           GoalAllocation[]
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  @@index([userId, status])
+  @@index([investmentId])
+}
+
+model GoalTransaction {
+  id                 String              @id @default(cuid())
+  goalId             String
+  goal               FinancialGoal       @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  userId             String
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type               GoalTransactionType
+  amount             Decimal             @db.Decimal(12, 2)
+  date               DateTime            @default(now())
+  description        String?
+  linkedInvestmentId String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([goalId, date])
+  @@index([userId])
+}
+
+model GoalAllocation {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goalId          String
+  goal            FinancialGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  investmentId    String
+  investment      Investment    @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  allocatedAmount Decimal       @db.Decimal(12, 2)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([goalId, investmentId])
+  @@index([userId, investmentId])
+}
+
+model FinancialPlanningSettings {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  initialBalance        Decimal? @db.Decimal(12, 2)
+  minLiquidityReserve   Decimal  @default(0) @db.Decimal(12, 2)
+  includeThirteenth     Boolean  @default(false)
+  thirteenthMonth       Int      @default(12)
+  conservativeFactor    Decimal  @default(0.85) @db.Decimal(5, 4)
+  optimisticFactor      Decimal  @default(1.15) @db.Decimal(5, 4)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model FinancialScenario {
+  id          String                   @id @default(cuid())
+  userId      String
+  user        User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  type        ScenarioType             @default(CUSTOM)
+  isActive    Boolean                  @default(true)
+  events      FinancialScenarioEvent[]
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+
+  @@index([userId])
+}
+
+model FinancialScenarioEvent {
+  id              String            @id @default(cuid())
+  scenarioId      String
+  scenario        FinancialScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  type            ScenarioEventType
+  title           String
+  amount          Decimal           @db.Decimal(12, 2)
+  startDate       DateTime
+  endDate         DateTime?
+  installmentsQty Int?
+  frequency       EventFrequency    @default(MONTHLY)
+  interestRate    Decimal?          @db.Decimal(7, 4)
+  category        String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([scenarioId])
 }

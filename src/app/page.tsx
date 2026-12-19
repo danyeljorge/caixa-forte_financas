@@ -21,6 +21,8 @@ import {
   Pencil,
   Trash2,
   ArrowRightLeft,
+  Target,
+  CalendarRange,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
@@ -83,6 +85,17 @@ export default function DashboardPage() {
     React.useState<ExpenseFormItem | null>(null);
   const [confirmState, setConfirmState] =
     React.useState<ConfirmDialogState | null>(null);
+  const [goalsWidget, setGoalsWidget] = React.useState<{
+    activeCount: number;
+    totalPlannedMonthly: number;
+    topGoal: { name: string; completionPercent: number; remainingAmount: number } | null;
+  } | null>(null);
+  const [planningWidget, setPlanningWidget] = React.useState<{
+    nextMonthBalance: number;
+    nextMonthLabel: string;
+    negativeRiskCount: number;
+    topOpportunity: string | null;
+  } | null>(null);
   const [waLoading, setWaLoading] = React.useState(false);
   const [waFeedback, setWaFeedback] = React.useState<{
     type: "ok" | "err";
@@ -127,6 +140,47 @@ export default function DashboardPage() {
   React.useEffect(() => {
     loadDashboard(month);
   }, [month, loadDashboard]);
+
+  React.useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/api/goals").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/planning/projection?months=3").then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([gJson, pJson]) => {
+        if (!active) return;
+        if (gJson?.summary) {
+          const activeGoals = (gJson.goals ?? []).filter(
+            (g: { status: string }) => g.status === "IN_PROGRESS"
+          );
+          const top = activeGoals[0] ?? null;
+          setGoalsWidget({
+            activeCount: gJson.summary.activeCount,
+            totalPlannedMonthly: gJson.summary.totalPlannedMonthly,
+            topGoal: top
+              ? {
+                  name: top.name,
+                  completionPercent: top.metrics.completionPercent,
+                  remainingAmount: top.metrics.remainingAmount,
+                }
+              : null,
+          });
+        }
+        if (pJson?.base) {
+          const nextMonth = pJson.base.months?.[1] ?? pJson.base.months?.[0];
+          setPlanningWidget({
+            nextMonthBalance: nextMonth?.finalBalance ?? 0,
+            nextMonthLabel: nextMonth?.month ?? "",
+            negativeRiskCount: pJson.base.summary?.negativeRiskMonthsCount ?? 0,
+            topOpportunity: pJson.base.opportunities?.[0]?.title ?? null,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleToggle(item: DashboardObligationItem) {
     if (item.kind === "EXPENSE") return;
@@ -563,6 +617,86 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
+
+        {/* Planejamento & Metas Summary Row */}
+        {(goalsWidget || planningWidget) && (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Link href="/metas" className="group">
+              <Card className="h-full transition-colors group-hover:border-[#0E7C5B]/50">
+                <CardContent className="p-4 sm:p-5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="h-7 w-7 rounded-full bg-[#E3F5EE] text-[#0E7C5B] flex items-center justify-center">
+                        <Target className="h-3.5 w-3.5" />
+                      </div>
+                      <span className="text-xs font-semibold text-[#1B1C1A] dark:text-[#E3E2DF]">
+                        Metas & Objetivos ({goalsWidget?.activeCount ?? 0} ativa(s))
+                      </span>
+                    </div>
+                    <ArrowRight className="h-3.5 w-3.5 text-[#7F7572] group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                  {goalsWidget?.topGoal ? (
+                    <>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="truncate font-medium">
+                          Prioridade: {goalsWidget.topGoal.name}
+                        </span>
+                        <span className="font-bold text-[#0E7C5B]">
+                          {goalsWidget.topGoal.completionPercent}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFEEEA] dark:bg-[#292A28]">
+                        <div
+                          className="h-full bg-[#0E7C5B]"
+                          style={{ width: `${goalsWidget.topGoal.completionPercent}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-[#7F7572]">
+                        Aportes planejados: {formatCurrency(goalsWidget.totalPlannedMonthly)}/mês
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-xs text-[#7F7572]">
+                      Nenhuma meta ativa ainda. Clique para criar seu primeiro objetivo.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            </Link>
+
+            <Link href="/planejamento" className="group">
+              <Card className="h-full transition-colors group-hover:border-[#0E7C5B]/50">
+                <CardContent className="p-4 sm:p-5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="h-7 w-7 rounded-full bg-[#FFEDE8] text-[#AC3400] flex items-center justify-center">
+                        <CalendarRange className="h-3.5 w-3.5" />
+                      </div>
+                      <span className="text-xs font-semibold text-[#1B1C1A] dark:text-[#E3E2DF]">
+                        Previsão Financeira ({planningWidget?.nextMonthLabel || "Próx. mês"})
+                      </span>
+                    </div>
+                    <ArrowRight className="h-3.5 w-3.5 text-[#7F7572] group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <p className="font-headline text-lg font-bold text-[#1B1C1A] dark:text-[#E3E2DF]">
+                      {formatCurrency(planningWidget?.nextMonthBalance ?? 0)}
+                    </p>
+                    {(planningWidget?.negativeRiskCount ?? 0) > 0 && (
+                      <Badge variant="destructive">
+                        {planningWidget?.negativeRiskCount} mês(es) em risco
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="truncate text-[11px] text-[#7F7572]">
+                    {planningWidget?.topOpportunity ??
+                      "Veja projeções, calendário futuro e simule cenários."}
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
+          </div>
+        )}
 
         {/* Bottom Full-Width Card: Contas e Parcelas */}
         <Card>

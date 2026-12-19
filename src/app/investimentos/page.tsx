@@ -26,6 +26,7 @@ import {
 } from "@/components/confirm-dialog";
 import { formatCurrency, getCurrentReferenceMonth } from "@/lib/utils";
 import { getCached, invalidateCache, setCached } from "@/lib/client-cache";
+import { GOAL_CATEGORIES, type GoalPriorityType } from "@/lib/goals-calc";
 
 interface InvestmentItem {
   id: string;
@@ -94,6 +95,10 @@ export default function InvestimentosPage() {
   const [moving, setMoving] = React.useState(false);
   const [confirmState, setConfirmState] =
     React.useState<ConfirmDialogState | null>(null);
+  const [createGoal, setCreateGoal] = React.useState(false);
+  const [goalCategory, setGoalCategory] = React.useState<string>(GOAL_CATEGORIES[0]);
+  const [goalTargetAmount, setGoalTargetAmount] = React.useState("");
+  const [goalPriority, setGoalPriority] = React.useState<GoalPriorityType>("MEDIUM");
 
   const loadAccountBalance = React.useCallback(async () => {
     try {
@@ -193,6 +198,16 @@ export default function InvestimentosPage() {
         monthlyDeposit: parseFloat(monthlyDeposit || "0"),
         expectedAnnualRate: parseFloat(expectedAnnualRate || "0"),
         targetMonths: parseInt(targetMonths || "12", 10),
+        ...(!editing && createGoal
+          ? {
+              createGoal: true,
+              goalCategory,
+              goalTargetAmount: goalTargetAmount
+                ? parseFloat(goalTargetAmount)
+                : undefined,
+              goalPriority,
+            }
+          : {}),
       };
 
       const res = await fetch(
@@ -614,6 +629,53 @@ export default function InvestimentosPage() {
               />
             </div>
           </div>
+
+          {!editing && (
+            <div className="rounded-2xl border border-[#D1C4C1]/70 bg-[#FAF9F5] p-3 space-y-3 dark:border-[#4E4543] dark:bg-[#1F201E]">
+              <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={createGoal}
+                  onChange={(e) => setCreateGoal(e.target.checked)}
+                  className="h-4 w-4 accent-[#0E7C5B]"
+                />
+                Marcar como Objetivo Financeiro (aparece em Metas e Objetivos)
+              </label>
+              {createGoal && (
+                <div className="grid grid-cols-3 gap-2">
+                  <select
+                    value={goalCategory}
+                    onChange={(e) => setGoalCategory(e.target.value)}
+                    className="flex h-9 rounded-xl border border-[#D1C4C1] bg-white px-2 text-xs dark:border-[#4E4543] dark:bg-[#121412]"
+                  >
+                    {GOAL_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    placeholder="Valor alvo (R$)"
+                    value={goalTargetAmount}
+                    onChange={(e) => setGoalTargetAmount(e.target.value)}
+                  />
+                  <select
+                    value={goalPriority}
+                    onChange={(e) => setGoalPriority(e.target.value as GoalPriorityType)}
+                    className="flex h-9 rounded-xl border border-[#D1C4C1] bg-white px-2 text-xs dark:border-[#4E4543] dark:bg-[#121412]"
+                  >
+                    <option value="ESSENTIAL">Essencial</option>
+                    <option value="HIGH">Alta</option>
+                    <option value="MEDIUM">Média</option>
+                    <option value="LOW">Baixa</option>
+                  </select>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
