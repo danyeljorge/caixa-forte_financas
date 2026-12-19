@@ -10,6 +10,7 @@ import {
   Loader2,
   Banknote,
   Receipt,
+  Wallet,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,8 +20,13 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import {
+  ExpenseDialog,
+  type ExpenseFormItem,
+} from "@/components/expense-dialog";
+import {
   cn,
   formatCurrency,
+  formatDateBR,
   formatReferenceMonth,
   getCurrentReferenceMonth,
 } from "@/lib/utils";
@@ -70,7 +76,13 @@ export default function ContasPage() {
   const [month, setMonth] = React.useState(getCurrentReferenceMonth);
   const [incomes, setIncomes] = React.useState<IncomeItem[]>([]);
   const [bills, setBills] = React.useState<BillItem[]>([]);
+  const [expenses, setExpenses] = React.useState<ExpenseFormItem[]>([]);
   const [loading, setLoading] = React.useState(true);
+
+  // Expense modal state
+  const [expenseModalOpen, setExpenseModalOpen] = React.useState(false);
+  const [editingExpense, setEditingExpense] =
+    React.useState<ExpenseFormItem | null>(null);
 
   // Income modal state
   const [incomeModalOpen, setIncomeModalOpen] = React.useState(false);
@@ -94,17 +106,21 @@ export default function ContasPage() {
   const loadAll = React.useCallback(async (targetMonth: string) => {
     const incKey = "incomes";
     const billsKey = `bills:${targetMonth}`;
+    const expKey = `expenses:${targetMonth}`;
     const cachedInc = getCached<IncomeItem[]>(incKey);
     const cachedBills = getCached<BillItem[]>(billsKey);
+    const cachedExp = getCached<ExpenseFormItem[]>(expKey);
 
     if (cachedInc) setIncomes(cachedInc);
     if (cachedBills) setBills(cachedBills);
-    setLoading(!(cachedInc && cachedBills));
+    if (cachedExp) setExpenses(cachedExp);
+    setLoading(!(cachedInc && cachedBills && cachedExp));
 
     try {
-      const [incRes, billsRes] = await Promise.all([
+      const [incRes, billsRes, expRes] = await Promise.all([
         fetch("/api/incomes"),
         fetch(`/api/bills?month=${targetMonth}`),
+        fetch(`/api/expenses?month=${targetMonth}`),
       ]);
       if (incRes.ok) {
         const incJson = (await incRes.json()) as IncomeItem[];
@@ -115,6 +131,11 @@ export default function ContasPage() {
         const billsJson = (await billsRes.json()) as BillItem[];
         setCached(billsKey, billsJson);
         setBills(billsJson);
+      }
+      if (expRes.ok) {
+        const expJson = (await expRes.json()) as ExpenseFormItem[];
+        setCached(expKey, expJson);
+        setExpenses(expJson);
       }
     } finally {
       setLoading(false);
@@ -237,6 +258,16 @@ export default function ContasPage() {
   async function deleteBill(id: string) {
     if (!confirm("Excluir esta conta?")) return;
     await fetch(`/api/bills/${id}`, { method: "DELETE" });
+    invalidateCache("dashboard:");
+    invalidateCache("bills:");
+    await loadAll(month);
+  }
+
+  async function deleteExpense(id: string) {
+    if (!confirm("Excluir este gasto?")) return;
+    await fetch(`/api/expenses/${id}`, { method: "DELETE" });
+    invalidateCache("dashboard:");
+    invalidateCache("expenses:");
     await loadAll(month);
   }
 
@@ -263,7 +294,16 @@ export default function ContasPage() {
               Gerencie suas receitas e contas mensais ({formatReferenceMonth(month)})
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditingExpense(null);
+                setExpenseModalOpen(true);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" /> Novo Gasto
+            </Button>
             <Label htmlFor="month-picker" className="text-xs text-[#4E4543] dark:text-[#9A8E8B]">
               Mês:
             </Label>
@@ -447,6 +487,90 @@ export default function ContasPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Gastos Avulsos */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <div className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-full bg-[#FFF4E5] text-[#B45309] dark:bg-[#2F2414] dark:text-[#FBBF24] flex items-center justify-center">
+                <Wallet className="h-4 w-4" />
+              </div>
+              <div>
+                <CardTitle className="text-base">
+                  Gastos Avulsos ({formatReferenceMonth(month)})
+                </CardTitle>
+                <p className="text-xs text-[#4E4543] dark:text-[#9A8E8B]">
+                  Gastos do dia a dia já descontados do saldo ({formatCurrency(expenses.reduce((acc, e) => acc + e.amount, 0))})
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditingExpense(null);
+                setExpenseModalOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" /> Novo Gasto
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="py-6 text-center text-sm text-[#4E4543] dark:text-[#9A8E8B]">
+                <Loader2 className="mx-auto h-5 w-5 animate-spin" />
+              </div>
+            ) : expenses.length === 0 ? (
+              <p className="py-4 text-center text-sm text-[#4E4543] dark:text-[#9A8E8B]">
+                Nenhum gasto avulso registrado neste mês.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#D1C4C1]/50">
+                {expenses.map((exp) => (
+                  <div
+                    key={exp.id}
+                    className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-[#1B1C1A] dark:text-[#E3E2DF]">
+                          {exp.title}
+                        </span>
+                        <Badge variant="outline">{exp.category}</Badge>
+                      </div>
+                      <p className="text-xs text-[#4E4543] dark:text-[#9A8E8B]">
+                        Gasto em {formatDateBR(exp.spentAt)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-sm font-semibold text-[#AC3400] dark:text-[#FFB59D]">
+                        - {formatCurrency(exp.amount)}
+                      </span>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingExpense(exp);
+                          setExpenseModalOpen(true);
+                        }}
+                        aria-label="Editar gasto"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => deleteExpense(exp.id)}
+                        aria-label="Excluir gasto"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Modal Renda */}
@@ -592,6 +716,19 @@ export default function ContasPage() {
           </div>
         </form>
       </Dialog>
+
+      <ExpenseDialog
+        open={expenseModalOpen}
+        onClose={() => setExpenseModalOpen(false)}
+        editingExpense={editingExpense}
+        onSaved={async (targetMonth) => {
+          if (targetMonth !== month) {
+            setMonth(targetMonth);
+          } else {
+            await loadAll(month);
+          }
+        }}
+      />
     </AppShell>
   );
 }

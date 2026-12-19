@@ -28,6 +28,7 @@ model User {
   whatsappNumber String?
   incomes        Income[]
   bills          MonthlyBill[]
+  expenses       Expense[]
   debts          Debt[]
   investments    Investment[]
   createdAt      DateTime      @default(now())
@@ -132,4 +133,19 @@ model Investment {
   updatedAt          DateTime @updatedAt
 
   @@index([userId])
+}
+
+model Expense {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String
+  amount         Decimal  @db.Decimal(10, 2)
+  category       String
+  spentAt        DateTime @default(now())
+  referenceMonth String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, referenceMonth])
 }

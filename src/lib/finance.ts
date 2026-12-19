@@ -48,7 +48,7 @@ export async function ensureMonthBillPayments(
 
 export interface DashboardObligationItem {
   id: string;
-  kind: "BILL" | "DEBT_INSTALLMENT";
+  kind: "BILL" | "DEBT_INSTALLMENT" | "EXPENSE";
   title: string;
   subtitle: string;
   amount: number;
@@ -66,7 +66,7 @@ export async function getMonthlyDashboardData(
 
   const { start, end } = getMonthDateRange(referenceMonth);
 
-  const [incomes, billPayments, installments, debts, investments] =
+  const [incomes, billPayments, installments, expenses, debts, investments] =
     await Promise.all([
       prisma.income.findMany({
         where: {
@@ -93,6 +93,13 @@ export async function getMonthlyDashboardData(
         },
         include: { debt: true },
         orderBy: { dueDate: "asc" },
+      }),
+      prisma.expense.findMany({
+        where: {
+          userId,
+          referenceMonth,
+        },
+        orderBy: [{ spentAt: "desc" }, { createdAt: "desc" }],
       }),
       prisma.debt.findMany({
         where: { userId },
@@ -133,11 +140,24 @@ export async function getMonthlyDashboardData(
     paidAt: inst.paidAt ? inst.paidAt.toISOString() : null,
   }));
 
-  const obligations = [...billItems, ...installmentItems].sort((a, b) => {
+  const expenseItems: DashboardObligationItem[] = expenses.map((exp) => ({
+    id: exp.id,
+    kind: "EXPENSE",
+    title: exp.title,
+    subtitle: exp.category,
+    amount: Number(exp.amount),
+    dueDate: exp.spentAt.toISOString(),
+    dueDay: exp.spentAt.getUTCDate(),
+    isPaid: true,
+    paidAt: exp.spentAt.toISOString(),
+  }));
+
+  const obligations = [...billItems, ...installmentItems, ...expenseItems].sort((a, b) => {
     if (a.isPaid !== b.isPaid) return a.isPaid ? 1 : -1;
     return a.dueDay - b.dueDay;
   });
 
+  const totalExpenses = expenseItems.reduce((acc, item) => acc + item.amount, 0);
   const totalObligations = obligations.reduce((acc, item) => acc + item.amount, 0);
   const totalPaid = obligations
     .filter((item) => item.isPaid)
@@ -188,6 +208,7 @@ export async function getMonthlyDashboardData(
     referenceMonth,
     totalIncome,
     totalObligations,
+    totalExpenses,
     totalPaid,
     freeBalance,
     pendingCount: obligations.filter((item) => !item.isPaid).length,

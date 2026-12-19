@@ -17,11 +17,18 @@ import {
   TrendingUp,
   Receipt,
   Plus,
+  Wallet,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  ExpenseDialog,
+  type ExpenseFormItem,
+} from "@/components/expense-dialog";
 import {
   cn,
   formatCurrency,
@@ -36,6 +43,7 @@ interface DashboardData {
   referenceMonth: string;
   totalIncome: number;
   totalObligations: number;
+  totalExpenses?: number;
   totalPaid: number;
   freeBalance: number;
   pendingCount: number;
@@ -65,6 +73,9 @@ export default function DashboardPage() {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<"ALL" | "PENDING" | "PAID">("ALL");
   const [togglingId, setTogglingId] = React.useState<string | null>(null);
+  const [expenseModalOpen, setExpenseModalOpen] = React.useState(false);
+  const [editingExpense, setEditingExpense] =
+    React.useState<ExpenseFormItem | null>(null);
   const [waLoading, setWaLoading] = React.useState(false);
   const [waFeedback, setWaFeedback] = React.useState<{
     type: "ok" | "err";
@@ -111,6 +122,7 @@ export default function DashboardPage() {
   }, [month, loadDashboard]);
 
   async function handleToggle(item: DashboardObligationItem) {
+    if (item.kind === "EXPENSE") return;
     setTogglingId(item.id);
     try {
       const url =
@@ -122,6 +134,20 @@ export default function DashboardPage() {
         invalidateCache("dashboard:");
         invalidateCache("bills:");
         invalidateCache("debts");
+        await loadDashboard(month);
+      }
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
+  async function handleDeleteExpense(id: string) {
+    setTogglingId(id);
+    try {
+      const res = await fetch(`/api/expenses/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        invalidateCache("dashboard:");
+        invalidateCache("expenses:");
         await loadDashboard(month);
       }
     } finally {
@@ -217,6 +243,19 @@ export default function DashboardPage() {
             </div>
 
             <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setEditingExpense(null);
+                setExpenseModalOpen(true);
+              }}
+              className="h-9 px-4"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Novo Gasto
+            </Button>
+
+            <Button
               variant="emerald"
               size="sm"
               onClick={handleTestWhatsApp}
@@ -280,7 +319,7 @@ export default function DashboardPage() {
                     {loading && !data ? "..." : formatCurrency(freeBalance)}
                   </p>
                   <p className="mt-2 max-w-md text-xs text-[#4E4543] dark:text-[#9A8E8B] leading-relaxed">
-                    Valor disponível após comprometer todas as contas fixas e acordos Serasa do mês.
+                    Valor disponível após contas fixas, gastos avulsos e acordos Serasa do mês.
                   </p>
                 </div>
 
@@ -340,7 +379,7 @@ export default function DashboardPage() {
 
                 <div className="rounded-2xl border border-[#D1C4C1]/50 bg-[#FAF9F5] dark:border-[#4E4543]/50 dark:bg-[#1F201E] p-3.5">
                   <div className="flex items-center justify-between text-[11px] font-medium text-[#4E4543] dark:text-[#9A8E8B]">
-                    <span>Contas + Acordos</span>
+                    <span>Saídas do Mês</span>
                     <ArrowDownCircle className="h-4 w-4 text-[#AC3400]" />
                   </div>
                   <p className="mt-1.5 font-headline text-lg font-bold text-[#1B1C1A] dark:text-[#E3E2DF]">
@@ -496,12 +535,12 @@ export default function DashboardPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="font-headline text-base font-bold text-[#1B1C1A] dark:text-[#E3E2DF] sm:text-lg">
-                    Contas e Parcelas de {formatReferenceMonth(month)}
+                    Extrato, Contas e Parcelas de {formatReferenceMonth(month)}
                   </h2>
                   <Badge variant="secondary">{data?.obligations.length ?? 0} itens</Badge>
                 </div>
                 <p className="mt-0.5 text-xs text-[#4E4543] dark:text-[#9A8E8B]">
-                  Marque ou desmarque como pago instantaneamente
+                  Contas a pagar, gastos avulsos e parcelas descontadas do saldo
                 </p>
               </div>
 
@@ -530,8 +569,19 @@ export default function DashboardPage() {
                   ))}
                 </div>
 
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setEditingExpense(null);
+                    setExpenseModalOpen(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" /> Novo Gasto
+                </Button>
+
                 <Link href="/contas">
-                  <Button size="sm">
+                  <Button size="sm" variant="outline">
                     <Plus className="h-3.5 w-3.5" /> Nova Conta
                   </Button>
                 </Link>
@@ -565,11 +615,15 @@ export default function DashboardPage() {
                             "h-10 w-10 rounded-full flex items-center justify-center shrink-0",
                             item.kind === "DEBT_INSTALLMENT"
                               ? "bg-[#FFEDE8] text-[#AC3400]"
+                              : item.kind === "EXPENSE"
+                              ? "bg-[#FFF4E5] text-[#B45309] dark:bg-[#2F2414] dark:text-[#FBBF24]"
                               : "bg-[#EFEEEA] text-[#4E4543]"
                           )}
                         >
                           {item.kind === "DEBT_INSTALLMENT" ? (
                             <Handshake className="h-4 w-4" />
+                          ) : item.kind === "EXPENSE" ? (
+                            <Wallet className="h-4 w-4" />
                           ) : (
                             <Receipt className="h-4 w-4" />
                           )}
@@ -580,12 +634,16 @@ export default function DashboardPage() {
                             <p
                               className={cn(
                                 "truncate text-sm font-semibold text-[#1B1C1A] dark:text-[#E3E2DF]",
-                                item.isPaid && "line-through text-[#7F7572] dark:text-[#9A8E8B]"
+                                item.isPaid &&
+                                  item.kind !== "EXPENSE" &&
+                                  "line-through text-[#7F7572] dark:text-[#9A8E8B]"
                               )}
                             >
                               {item.title}
                             </p>
-                            {item.isPaid ? (
+                            {item.kind === "EXPENSE" ? (
+                              <Badge variant="outline">Gasto</Badge>
+                            ) : item.isPaid ? (
                               <Badge variant="default">
                                 <CheckCircle2 className="h-3 w-3" /> Pago
                               </Badge>
@@ -594,7 +652,8 @@ export default function DashboardPage() {
                             )}
                           </div>
                           <p className="text-xs text-[#7F7572] dark:text-[#9A8E8B]">
-                            Vence {formatDateBR(item.dueDate)} • {item.subtitle}
+                            {item.kind === "EXPENSE" ? "Gasto em" : "Vence"}{" "}
+                            {formatDateBR(item.dueDate)} • {item.subtitle}
                           </p>
                         </div>
                       </div>
@@ -603,36 +662,77 @@ export default function DashboardPage() {
                         <span
                           className={cn(
                             "font-mono text-sm font-bold tabular-nums",
-                            item.isPaid
+                            item.kind === "EXPENSE"
+                              ? "text-[#AC3400] dark:text-[#FFB59D]"
+                              : item.isPaid
                               ? "text-[#7F7572] dark:text-[#9A8E8B]"
                               : "text-[#1B1C1A] dark:text-[#E3E2DF]"
                           )}
                         >
+                          {item.kind === "EXPENSE" ? "- " : ""}
                           {formatCurrency(item.amount)}
                         </span>
 
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={item.isPaid ? "emerald" : "outline"}
-                          disabled={isBusy}
-                          onClick={() => handleToggle(item)}
-                          className="min-w-[118px]"
-                        >
-                          {isBusy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : item.isPaid ? (
-                            <>
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              Pago
-                            </>
-                          ) : (
-                            <>
-                              <Circle className="h-3.5 w-3.5" />
-                              Marcar pago
-                            </>
-                          )}
-                        </Button>
+                        {item.kind === "EXPENSE" ? (
+                          <div className="flex items-center gap-1 min-w-[118px] justify-end">
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              disabled={isBusy}
+                              onClick={() => {
+                                setEditingExpense({
+                                  id: item.id,
+                                  title: item.title,
+                                  amount: item.amount,
+                                  category: item.subtitle,
+                                  spentAt: item.dueDate,
+                                });
+                                setExpenseModalOpen(true);
+                              }}
+                              aria-label="Editar gasto"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              disabled={isBusy}
+                              onClick={() => handleDeleteExpense(item.id)}
+                              aria-label="Excluir gasto"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-3.5 w-3.5 text-[#BA1A1A]" />
+                              )}
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={item.isPaid ? "emerald" : "outline"}
+                            disabled={isBusy}
+                            onClick={() => handleToggle(item)}
+                            className="min-w-[118px]"
+                          >
+                            {isBusy ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : item.isPaid ? (
+                              <>
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Pago
+                              </>
+                            ) : (
+                              <>
+                                <Circle className="h-3.5 w-3.5" />
+                                Marcar pago
+                              </>
+                            )}
+                          </Button>
+                        )}
                       </div>
                     </div>
                   );
@@ -642,6 +742,19 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <ExpenseDialog
+        open={expenseModalOpen}
+        onClose={() => setExpenseModalOpen(false)}
+        editingExpense={editingExpense}
+        onSaved={async (targetMonth) => {
+          if (targetMonth !== month) {
+            setMonth(targetMonth);
+          } else {
+            await loadDashboard(month);
+          }
+        }}
+      />
     </AppShell>
   );
 }
