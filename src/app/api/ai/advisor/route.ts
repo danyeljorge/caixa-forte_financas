@@ -7,7 +7,10 @@ import { getPlanningProjection } from "@/lib/planning";
 import { FINANCIAL_ADVISOR_SYSTEM_PROMPT } from "@/lib/advisor-prompt";
 import { requireUserId } from "@/lib/session";
 import { getCurrentReferenceMonth } from "@/lib/utils";
-import { getFreeOpenRouterModels } from "@/lib/openrouter-models";
+import {
+  getAllOpenRouterModels,
+  getFreeOpenRouterModels,
+} from "@/lib/openrouter-models";
 
 export const maxDuration = 60;
 
@@ -270,15 +273,14 @@ export async function POST(req: NextRequest) {
     let model = process.env.OPENROUTER_MODEL || "openrouter/free";
 
     if (requestedModel) {
-      const freeModels = await getFreeOpenRouterModels();
-      const isAllowed =
+      const allModels = await getAllOpenRouterModels();
+      const isKnownModel =
         requestedModel === "openrouter/free" ||
-        requestedModel.endsWith(":free") ||
-        freeModels.some((m) => m.id === requestedModel);
+        allModels.some((m) => m.id === requestedModel);
 
-      if (!isAllowed) {
+      if (!isKnownModel) {
         return NextResponse.json(
-          { error: "Apenas modelos gratuitos do OpenRouter são permitidos." },
+          { error: "Modelo selecionado não encontrado no OpenRouter." },
           { status: 400 }
         );
       }
@@ -326,14 +328,11 @@ export async function POST(req: NextRequest) {
     ];
 
     const uniqueFallbacks = Array.from(new Set(orderedFallbacks));
-    const candidateModels = (
-      model === "openrouter/free"
-        ? uniqueFallbacks
-        : [model, ...uniqueFallbacks.filter((m) => m !== model)]
-    ).slice(0, 3);
+    const candidateModels =
+      model === "openrouter/free" ? uniqueFallbacks.slice(0, 3) : [model];
 
     let lastErrorStatus = 502;
-    let lastErrorMsg = "Não foi possível gerar uma análise no momento.";
+    const attemptErrors: string[] = [];
 
     for (const candidateModel of candidateModels) {
       try {
@@ -366,12 +365,13 @@ export async function POST(req: NextRequest) {
           const baseMsg =
             errJson?.error?.message ||
             `Falha ao consultar o OpenRouter (${openRouterRes.status}).`;
-          lastErrorMsg = rawDetail
+          const msg = rawDetail
             ? `${candidateModel}: ${baseMsg} (${rawDetail})`
             : `${candidateModel}: ${baseMsg}`;
+          attemptErrors.push(msg);
           console.warn(
             `Modelo ${candidateModel} falhou (${openRouterRes.status}):`,
-            lastErrorMsg
+            msg
           );
           continue;
         }
@@ -383,6 +383,7 @@ export async function POST(req: NextRequest) {
 
         const answer = completion.choices?.[0]?.message?.content?.trim();
         if (!answer) {
+          attemptErrors.push(`${candidateModel}: retornou conteúdo vazio.`);
           console.warn(`Modelo ${candidateModel} retornou conteúdo vazio.`);
           continue;
         }
@@ -394,13 +395,15 @@ export async function POST(req: NextRequest) {
         });
       } catch (fetchErr) {
         console.warn(`Timeout/erro no modelo ${candidateModel}:`, fetchErr);
-        lastErrorMsg = `Tempo esgotado ao consultar ${candidateModel}.`;
+        attemptErrors.push(`${candidateModel}: tempo esgotado.`);
         continue;
       }
     }
 
-    console.error("Todos os modelos OpenRouter falharam:", lastErrorStatus, lastErrorMsg);
-    return NextResponse.json({ error: lastErrorMsg }, { status: 502 });
+    const finalErrorMsg =
+      attemptErrors[0] ?? "Não foi possível gerar uma análise no momento.";
+    console.error("Todos os modelos OpenRouter falharam:", lastErrorStatus, attemptErrors);
+    return NextResponse.json({ error: finalErrorMsg }, { status: 502 });
   } catch (error) {
     console.error("Erro em POST /api/ai/advisor:", error);
     const detail = error instanceof Error ? error.message : "Erro interno";

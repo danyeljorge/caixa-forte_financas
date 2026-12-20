@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUserId } from "@/lib/session";
-import { getFreeOpenRouterModels } from "@/lib/openrouter-models";
+import { getAllOpenRouterModels } from "@/lib/openrouter-models";
 
 export async function GET() {
   const userId = await requireUserId();
@@ -8,6 +8,6 @@ export async function GET() {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
 
-  const models = await getFreeOpenRouterModels();
+  const models = await getAllOpenRouterModels();
   return NextResponse.json({ models });
 }

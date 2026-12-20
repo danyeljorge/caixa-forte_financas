@@ -93,6 +93,8 @@ interface FreeModelOption {
   id: string;
   name: string;
   contextLength?: number;
+  isFree?: boolean;
+  pricePerMillion?: number;
 }
 
 const QUICK_PROMPTS = [
@@ -428,7 +430,7 @@ function ConsultorContent() {
                     : "Nova Consulta"}
                 </div>
                 <div className="truncate text-xs text-[#4E4543] dark:text-[#9A8E8B]">
-                  Assistente Caixa Forte • Modelos gratuitos OpenRouter
+                  Assistente Caixa Forte • Modelos OpenRouter
                 </div>
               </div>
             </div>
@@ -743,7 +745,7 @@ function ConsultorContent() {
                     >
                       <div className="mb-1.5 flex items-center justify-between px-1">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7F7572] dark:text-[#9A8E8B]">
-                          Modelos Gratuitos (OpenRouter)
+                          Modelos OpenRouter (Mais Baratos)
                         </span>
                         {modelsLoading && (
                           <LoaderCircleIcon className="h-3 w-3 animate-spin text-[#0E7C5B]" />
@@ -755,14 +757,14 @@ function ConsultorContent() {
                           type="text"
                           value={modelSearch}
                           onChange={(e) => setModelSearch(e.target.value)}
-                          placeholder="Filtrar modelo gratuito..."
+                          placeholder="Buscar modelo..."
                           className="h-8 w-full rounded-lg border border-[#D1C4C1]/80 bg-[#FAF9F5] pl-8 pr-2.5 text-xs text-[#1B1C1A] placeholder:text-[#7F7572] focus:border-[#0E7C5B] focus:outline-none dark:border-[#4E4543] dark:bg-[#121412] dark:text-[#E3E2DF]"
                         />
                       </div>
                       <div className="max-h-56 space-y-0.5 overflow-y-auto pr-0.5">
                         {filteredModels.length === 0 ? (
                           <div className="px-2 py-3 text-center text-xs text-[#7F7572]">
-                            Nenhum modelo gratuito encontrado.
+                            Nenhum modelo encontrado.
                           </div>
                         ) : (
                           filteredModels.map((model) => {
@@ -783,6 +785,11 @@ function ConsultorContent() {
                                   </div>
                                   <div className="truncate font-mono text-[10px] opacity-65">
                                     {model.id}
+                                    {model.isFree
+                                      ? " • Grátis"
+                                      : model.pricePerMillion !== undefined
+                                      ? ` • ~$${model.pricePerMillion.toFixed(2)}/1M`
+                                      : ""}
                                   </div>
                                 </div>
                                 {isSelected && (
