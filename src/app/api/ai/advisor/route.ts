@@ -9,6 +9,8 @@ import { requireUserId } from "@/lib/session";
 import { getCurrentReferenceMonth } from "@/lib/utils";
 import { getFreeOpenRouterModels } from "@/lib/openrouter-models";
 
+export const maxDuration = 60;
+
 const advisorRequestSchema = z.object({
   prompt: z.string().min(3).max(1000),
   month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
