@@ -330,19 +330,18 @@ export async function POST(req: NextRequest) {
       model === "openrouter/free"
         ? uniqueFallbacks
         : [model, ...uniqueFallbacks.filter((m) => m !== model)]
-    ).slice(0, 5);
+    ).slice(0, 3);
 
     let lastErrorStatus = 502;
     let lastErrorMsg = "Não foi possível gerar uma análise no momento.";
 
     for (const candidateModel of candidateModels) {
-      let openRouterRes: Response;
       try {
-        openRouterRes = await fetch(
+        const openRouterRes = await fetch(
           "https://openrouter.ai/api/v1/chat/completions",
           {
             method: "POST",
-            signal: AbortSignal.timeout(15000),
+            signal: AbortSignal.timeout(35000),
             headers: {
               Authorization: `Bearer ${apiKey}`,
               "HTTP-Referer": siteUrl,
@@ -357,47 +356,47 @@ export async function POST(req: NextRequest) {
             }),
           }
         );
+
+        if (!openRouterRes.ok) {
+          const errJson = (await openRouterRes.json().catch(() => null)) as {
+            error?: { message?: string; metadata?: { raw?: string } };
+          } | null;
+          lastErrorStatus = openRouterRes.status;
+          const rawDetail = errJson?.error?.metadata?.raw;
+          const baseMsg =
+            errJson?.error?.message ||
+            `Falha ao consultar o OpenRouter (${openRouterRes.status}).`;
+          lastErrorMsg = rawDetail
+            ? `${candidateModel}: ${baseMsg} (${rawDetail})`
+            : `${candidateModel}: ${baseMsg}`;
+          console.warn(
+            `Modelo ${candidateModel} falhou (${openRouterRes.status}):`,
+            lastErrorMsg
+          );
+          continue;
+        }
+
+        const completion = (await openRouterRes.json()) as {
+          model?: string;
+          choices?: Array<{ message?: { content?: string | null } }>;
+        };
+
+        const answer = completion.choices?.[0]?.message?.content?.trim();
+        if (!answer) {
+          console.warn(`Modelo ${candidateModel} retornou conteúdo vazio.`);
+          continue;
+        }
+
+        return NextResponse.json({
+          answer,
+          remainingToday: rate.remaining,
+          modelUsed: completion.model || candidateModel,
+        });
       } catch (fetchErr) {
-        console.warn(`Timeout/rede no modelo ${candidateModel}:`, fetchErr);
+        console.warn(`Timeout/erro no modelo ${candidateModel}:`, fetchErr);
         lastErrorMsg = `Tempo esgotado ao consultar ${candidateModel}.`;
         continue;
       }
-
-      if (!openRouterRes.ok) {
-        const errJson = (await openRouterRes.json().catch(() => null)) as {
-          error?: { message?: string; metadata?: { raw?: string } };
-        } | null;
-        lastErrorStatus = openRouterRes.status;
-        const rawDetail = errJson?.error?.metadata?.raw;
-        const baseMsg =
-          errJson?.error?.message ||
-          `Falha ao consultar o OpenRouter (${openRouterRes.status}).`;
-        lastErrorMsg = rawDetail
-          ? `${candidateModel}: ${baseMsg} (${rawDetail})`
-          : `${candidateModel}: ${baseMsg}`;
-        console.warn(
-          `Modelo ${candidateModel} falhou (${openRouterRes.status}):`,
-          lastErrorMsg
-        );
-        continue;
-      }
-
-      const completion = (await openRouterRes.json()) as {
-        model?: string;
-        choices?: Array<{ message?: { content?: string | null } }>;
-      };
-
-      const answer = completion.choices?.[0]?.message?.content?.trim();
-      if (!answer) {
-        console.warn(`Modelo ${candidateModel} retornou conteúdo vazio.`);
-        continue;
-      }
-
-      return NextResponse.json({
-        answer,
-        remainingToday: rate.remaining,
-        modelUsed: completion.model || candidateModel,
-      });
     }
 
     console.error("Todos os modelos OpenRouter falharam:", lastErrorStatus, lastErrorMsg);
