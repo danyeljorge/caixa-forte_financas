@@ -312,43 +312,59 @@ export async function POST(req: NextRequest) {
     ];
 
     const uniqueFallbacks = Array.from(new Set(orderedFallbacks));
-    const candidateModels =
+    const candidateModels = (
       model === "openrouter/free"
         ? uniqueFallbacks
-        : [model, ...uniqueFallbacks.filter((m) => m !== model)];
+        : [model, ...uniqueFallbacks.filter((m) => m !== model)]
+    ).slice(0, 5);
 
     let lastErrorStatus = 502;
     let lastErrorMsg = "Não foi possível gerar uma análise no momento.";
 
     for (const candidateModel of candidateModels) {
-      const openRouterRes = await fetch(
-        "https://openrouter.ai/api/v1/chat/completions",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "HTTP-Referer": siteUrl,
-            "X-Title": "Caixa Forte - Gestao Financeira",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: candidateModel,
-            temperature: 0.4,
-            max_tokens: 2200,
-            messages,
-          }),
-        }
-      );
+      let openRouterRes: Response;
+      try {
+        openRouterRes = await fetch(
+          "https://openrouter.ai/api/v1/chat/completions",
+          {
+            method: "POST",
+            signal: AbortSignal.timeout(15000),
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "HTTP-Referer": siteUrl,
+              "X-Title": "Caixa Forte - Gestao Financeira",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: candidateModel,
+              temperature: 0.4,
+              max_tokens: 2200,
+              messages,
+            }),
+          }
+        );
+      } catch (fetchErr) {
+        console.warn(`Timeout/rede no modelo ${candidateModel}:`, fetchErr);
+        lastErrorMsg = `Tempo esgotado ao consultar ${candidateModel}.`;
+        continue;
+      }
 
       if (!openRouterRes.ok) {
         const errJson = (await openRouterRes.json().catch(() => null)) as {
-          error?: { message?: string };
+          error?: { message?: string; metadata?: { raw?: string } };
         } | null;
         lastErrorStatus = openRouterRes.status;
-        lastErrorMsg =
+        const rawDetail = errJson?.error?.metadata?.raw;
+        const baseMsg =
           errJson?.error?.message ||
           `Falha ao consultar o OpenRouter (${openRouterRes.status}).`;
-        console.warn(`Modelo ${candidateModel} falhou (${openRouterRes.status}):`, lastErrorMsg);
+        lastErrorMsg = rawDetail
+          ? `${candidateModel}: ${baseMsg} (${rawDetail})`
+          : `${candidateModel}: ${baseMsg}`;
+        console.warn(
+          `Modelo ${candidateModel} falhou (${openRouterRes.status}):`,
+          lastErrorMsg
+        );
         continue;
       }
 
