@@ -99,7 +99,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   function renderSidebarContent(isMobile = false) {
     return (
       <>
-        <div className="space-y-8 min-h-0 flex flex-col">
+        <div className="space-y-8 flex flex-col flex-1">
           {/* Brand Header */}
           <div className="flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-3">
@@ -149,7 +149,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Primary Navigation */}
-          <nav className="space-y-1 flex-1 overflow-y-auto pr-0.5">
+          <nav className="space-y-1">
             {NAV_ITEMS.map((item) => {
               const isActive =
                 item.href === "/"
@@ -315,7 +315,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Footer Profile / Sign out */}
-        <div className="space-y-3 pt-4 border-t border-[#D1C4C1]/60 dark:border-[#4E4543]/60 shrink-0">
+        <div className="mt-6 space-y-3 pt-4 border-t border-[#D1C4C1]/60 dark:border-[#4E4543]/60 shrink-0">
           <PwaInstallButton />
           <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -349,7 +349,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-[#FAF9F5] text-[#1B1C1A] dark:bg-[#121412] dark:text-[#E3E2DF] flex flex-col lg:flex-row transition-colors duration-150">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#F5F4F0] border-r border-[#D1C4C1]/60 dark:bg-[#1B1C1A] dark:border-[#4E4543]/60 justify-between p-6">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 overflow-y-auto bg-[#F5F4F0] border-r border-[#D1C4C1]/60 dark:bg-[#1B1C1A] dark:border-[#4E4543]/60 justify-between p-6">
         {renderSidebarContent(false)}
       </aside>
 
@@ -364,7 +364,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside
         aria-label="Menu lateral"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col justify-between bg-[#F5F4F0] border-r border-[#D1C4C1]/60 dark:bg-[#1B1C1A] dark:border-[#4E4543]/60 p-6 shadow-xl transition-transform duration-200 ease-out lg:hidden",
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col justify-between overflow-y-auto bg-[#F5F4F0] border-r border-[#D1C4C1]/60 dark:bg-[#1B1C1A] dark:border-[#4E4543]/60 p-6 shadow-xl transition-transform duration-200 ease-out lg:hidden",
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >

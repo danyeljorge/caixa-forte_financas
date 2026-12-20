@@ -86,11 +86,17 @@ export async function POST(req: NextRequest) {
     }
 
     const month = parsed.data.month ?? getCurrentReferenceMonth();
-    const [dashboard, goalsOverview, planningProjection] = await Promise.all([
-      getMonthlyDashboardData(month, userId),
-      getGoalsOverview(userId),
-      getPlanningProjection(userId, 12),
-    ]);
+    const dashboard = await getMonthlyDashboardData(month, userId);
+    const goalsOverview = await getGoalsOverview(userId).catch((err) => {
+      console.warn("Aviso: falha ao carregar metas para o consultor:", err);
+      return null;
+    });
+    const planningProjection = await getPlanningProjection(userId, 12).catch(
+      (err) => {
+        console.warn("Aviso: falha ao carregar planejamento para o consultor:", err);
+        return null;
+      }
+    );
 
     const [incomes, bills, expenses, debts, investments] = await Promise.all([
       prisma.income.findMany({
@@ -204,47 +210,53 @@ export async function POST(req: NextRequest) {
       gastosAvulsosPorCategoria: expensesByCategory,
       dividasEmAbertoOuNegociadas: sanitizedDebts,
       carteiraInvestimentos: sanitizedInvestments,
-      metasFinanceiras: {
-        resumo: goalsOverview.summary,
-        conflitoOrcamento: goalsOverview.budgetDistribution.hasConflict
-          ? {
-              capacidadeDisponivel: goalsOverview.budgetDistribution.effectiveCapacity,
-              totalPlanejado: goalsOverview.budgetDistribution.totalPlanned,
-              deficit: goalsOverview.budgetDistribution.deficit,
-            }
-          : null,
-        lista: goalsOverview.goals
-          .filter((g) => g.status === "IN_PROGRESS")
-          .slice(0, 10)
-          .map((g, idx) => ({
-            codigo: `META-${idx + 1}`,
-            categoria: g.category,
-            prioridade: g.priority,
-            valorObjetivo: g.targetAmount,
-            acumulado: g.metrics.accumulatedAmount,
-            restante: g.metrics.remainingAmount,
-            percentualConcluido: g.metrics.completionPercent,
-            aportePlanejadoMes: g.plannedMonthlyDeposit,
-            aporteNecessarioMes: g.metrics.requiredMonthlyDeposit,
-            situacao: g.metrics.classificationLabel,
-            previsaoConclusao: g.metrics.estimatedCompletionDate
-              ? g.metrics.estimatedCompletionDate.slice(0, 7)
+      metasFinanceiras: goalsOverview
+        ? {
+            resumo: goalsOverview.summary,
+            conflitoOrcamento: goalsOverview.budgetDistribution.hasConflict
+              ? {
+                  capacidadeDisponivel:
+                    goalsOverview.budgetDistribution.effectiveCapacity,
+                  totalPlanejado: goalsOverview.budgetDistribution.totalPlanned,
+                  deficit: goalsOverview.budgetDistribution.deficit,
+                }
               : null,
-          })),
-      },
-      planejamentoFuturo12Meses: {
-        resumo: planningProjection.base.summary,
-        mesesComRiscoDeficit: planningProjection.base.months
-          .filter((m) => m.isNegativeRisk)
-          .map((m) => ({ mes: m.month, saldoFinal: m.finalBalance })),
-        oportunidadesIdentificadas: planningProjection.base.opportunities.map((o) => ({
-          tipo: o.type,
-          titulo: o.title,
-          mes: o.month,
-          valor: o.amount,
-        })),
-        cenariosSalvosQtd: planningProjection.scenarios.length,
-      },
+            lista: goalsOverview.goals
+              .filter((g) => g.status === "IN_PROGRESS")
+              .slice(0, 10)
+              .map((g, idx) => ({
+                codigo: `META-${idx + 1}`,
+                categoria: g.category,
+                prioridade: g.priority,
+                valorObjetivo: g.targetAmount,
+                acumulado: g.metrics.accumulatedAmount,
+                restante: g.metrics.remainingAmount,
+                percentualConcluido: g.metrics.completionPercent,
+                aportePlanejadoMes: g.plannedMonthlyDeposit,
+                aporteNecessarioMes: g.metrics.requiredMonthlyDeposit,
+                situacao: g.metrics.classificationLabel,
+                previsaoConclusao: g.metrics.estimatedCompletionDate
+                  ? g.metrics.estimatedCompletionDate.slice(0, 7)
+                  : null,
+              })),
+          }
+        : null,
+      planejamentoFuturo12Meses: planningProjection
+        ? {
+            resumo: planningProjection.base.summary,
+            mesesComRiscoDeficit: planningProjection.base.months
+              .filter((m) => m.isNegativeRisk)
+              .map((m) => ({ mes: m.month, saldoFinal: m.finalBalance })),
+            oportunidadesIdentificadas:
+              planningProjection.base.opportunities.map((o) => ({
+                tipo: o.type,
+                titulo: o.title,
+                mes: o.month,
+                valor: o.amount,
+              })),
+            cenariosSalvosQtd: planningProjection.scenarios.length,
+          }
+        : null,
     };
 
     const siteUrl =
@@ -390,8 +402,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: lastErrorMsg }, { status: 502 });
   } catch (error) {
     console.error("Erro em POST /api/ai/advisor:", error);
+    const detail = error instanceof Error ? error.message : "Erro interno";
     return NextResponse.json(
-      { error: "Erro ao consultar o Consultor Financeiro IA." },
+      { error: `Erro ao consultar o Consultor Financeiro IA (${detail}).` },
       { status: 500 }
     );
   }
