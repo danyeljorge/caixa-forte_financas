@@ -8,6 +8,10 @@ interface OpenRouterModelRaw {
   id: string;
   name?: string;
   context_length?: number;
+  architecture?: {
+    modality?: string;
+    output_modalities?: string[];
+  };
   pricing?: {
     prompt?: string;
     completion?: string;
@@ -19,12 +23,23 @@ let cachedModels: { data: FreeModelOption[]; fetchedAt: number } | null = null;
 
 const FALLBACK_FREE_MODELS: FreeModelOption[] = [
   { id: "openrouter/free", name: "Auto (Roteador Gratuito)" },
-  { id: "meta-llama/llama-3.3-70b-instruct:free", name: "Meta: Llama 3.3 70B Instruct (free)" },
-  { id: "google/gemma-3-27b-it:free", name: "Google: Gemma 3 27B (free)" },
-  { id: "mistralai/mistral-small-3.1-24b-instruct:free", name: "Mistral: Small 3.1 24B (free)" },
+  { id: "google/gemma-4-31b-it:free", name: "Google: Gemma 4 31B (free)" },
+  { id: "google/gemma-4-26b-a4b-it:free", name: "Google: Gemma 4 26B (free)" },
+  { id: "nvidia/nemotron-3.5-lightning:free", name: "NVIDIA: Nemotron 3.5 Lightning (free)" },
+  { id: "z-ai/glm-5.3:free", name: "Z.AI: GLM 5.3 (free)" },
 ];
 
 export function isFreeOpenRouterModel(model: OpenRouterModelRaw): boolean {
+  const outMods = model.architecture?.output_modalities;
+  const modality = model.architecture?.modality;
+  const isTextChat =
+    (Array.isArray(outMods)
+      ? outMods.includes("text") && !outMods.includes("audio") && !outMods.includes("image")
+      : true) &&
+    (modality ? modality.endsWith("->text") : true);
+
+  if (!isTextChat) return false;
+
   if (model.id === "openrouter/free" || model.id.endsWith(":free")) {
     return true;
   }

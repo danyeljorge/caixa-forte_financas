@@ -293,18 +293,25 @@ export async function POST(req: NextRequest) {
     ];
 
     const freeModelsList = await getFreeOpenRouterModels();
-    const RELIABLE_FREE_FALLBACKS = [
+    const liveFreeIds = freeModelsList
+      .map((m) => m.id)
+      .filter((id) => id !== "openrouter/free" && !id.startsWith("~"));
+
+    const PREFERRED_LIVE_MODELS = [
       "openrouter/free",
-      "meta-llama/llama-3.3-70b-instruct:free",
-      "google/gemma-3-27b-it:free",
-      "mistralai/mistral-small-3.1-24b-instruct:free",
-      ...freeModelsList
-        .map((m) => m.id)
-        .filter((id) => id !== "openrouter/free" && id !== "qwen/qwen3-14b:free")
-        .slice(0, 6),
+      "google/gemma-4-31b-it:free",
+      "google/gemma-4-26b-a4b-it:free",
+      "nvidia/nemotron-3.5-lightning:free",
+      "z-ai/glm-5.3:free",
     ];
 
-    const uniqueFallbacks = Array.from(new Set(RELIABLE_FREE_FALLBACKS));
+    const availableSet = new Set(["openrouter/free", ...liveFreeIds]);
+    const orderedFallbacks = [
+      ...PREFERRED_LIVE_MODELS.filter((id) => availableSet.has(id)),
+      ...liveFreeIds.filter((id) => !PREFERRED_LIVE_MODELS.includes(id)).slice(0, 6),
+    ];
+
+    const uniqueFallbacks = Array.from(new Set(orderedFallbacks));
     const candidateModels =
       model === "openrouter/free"
         ? uniqueFallbacks
