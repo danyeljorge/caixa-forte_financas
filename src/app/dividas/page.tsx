@@ -69,6 +69,7 @@ export default function DividasPage() {
   const [creditor, setCreditor] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [originalAmount, setOriginalAmount] = React.useState("");
+  const [newCashAmount, setNewCashAmount] = React.useState("");
   const [newIsInstallment, setNewIsInstallment] = React.useState(false);
   const [newInstallmentVal, setNewInstallmentVal] = React.useState("");
   const [newInstallmentsQty, setNewInstallmentsQty] = React.useState("6");
@@ -125,12 +126,23 @@ export default function DividasPage() {
       const parsedInstVal = parseFloat(newInstallmentVal || "0");
       const parsedInstQty = parseInt(newInstallmentsQty || "0", 10);
       const parsedOriginal = parseFloat(originalAmount || "0");
-      const effectiveOriginal =
-        parsedOriginal > 0
+      const parsedCash = parseFloat(newCashAmount || "0");
+
+      const effectiveOriginal = newIsInstallment
+        ? parsedOriginal > 0
           ? parsedOriginal
-          : newIsInstallment
-            ? Number((parsedInstVal * parsedInstQty).toFixed(2))
-            : 0;
+          : Number((parsedInstVal * parsedInstQty).toFixed(2))
+        : parsedOriginal > 0
+          ? parsedOriginal
+          : parsedCash;
+
+      const effectiveAgreedAmount =
+        !newIsInstallment &&
+        parsedCash > 0 &&
+        parsedOriginal > 0 &&
+        parsedCash !== parsedOriginal
+          ? parsedCash
+          : undefined;
 
       const paymentMode = newIsInstallment
         ? "INSTALLMENTS"
@@ -145,6 +157,9 @@ export default function DividasPage() {
           creditor,
           description: description || null,
           originalAmount: effectiveOriginal,
+          ...(effectiveAgreedAmount !== undefined
+            ? { agreedAmount: effectiveAgreedAmount }
+            : {}),
           paymentMode,
           markAsPaid: newMarkAsPaidOff,
           ...(newIsInstallment
@@ -164,6 +179,7 @@ export default function DividasPage() {
         setCreditor("");
         setDescription("");
         setOriginalAmount("");
+        setNewCashAmount("");
         setNewIsInstallment(false);
         setNewInstallmentVal("");
         setNewInstallmentsQty("6");
@@ -192,7 +208,7 @@ export default function DividasPage() {
   function openAgreementModal(debt: DebtItem) {
     setAgreementDebt(debt);
     setAgreementType("INSTALLMENTS");
-    setCashAmount(String(debt.originalAmount));
+    setCashAmount(String(debt.agreedAmount ?? debt.originalAmount));
     setMarkAsPaid(true);
     setInstallmentVal("");
     setInstallmentsQty("6");
@@ -347,7 +363,7 @@ export default function DividasPage() {
                           </span>
                           {debt.agreedAmount !== null && (
                             <span>
-                              Acordo:{" "}
+                              {debt.agreementType === "CASH" ? "À vista:" : "Acordo:"}{" "}
                               <strong className="text-[#0E7C5B]">
                                 {formatCurrency(debt.agreedAmount)}
                               </strong>
@@ -519,17 +535,30 @@ export default function DividasPage() {
           </div>
 
           {!newIsInstallment ? (
-            <div className="space-y-1.5">
-              <Label>Valor da dívida (R$)</Label>
-              <Input
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                placeholder="1850.00"
-                value={originalAmount}
-                onChange={(e) => setOriginalAmount(e.target.value)}
-              />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Valor à vista (R$)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  placeholder="1850.00"
+                  value={newCashAmount}
+                  onChange={(e) => setNewCashAmount(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Valor real da conta (opcional)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="Se diferente do à vista"
+                  value={originalAmount}
+                  onChange={(e) => setOriginalAmount(e.target.value)}
+                />
+              </div>
             </div>
           ) : (
             <div className="space-y-3 rounded-xl border border-[#D1C4C1]/60 bg-[#FAF9F5] p-3.5 dark:border-[#4E4543]/60 dark:bg-[#121412]">

@@ -63,3 +63,51 @@
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
+
+/* Barra de rolagem ultra fina (preto com branco) */
+*::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #ffffff;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #000000;
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #141010;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.dark *::-webkit-scrollbar-track {
+  background: #000000;
+}
+
+.dark *::-webkit-scrollbar-thumb {
+  background: #ffffff;
+}
+
+.dark *::-webkit-scrollbar-thumb:hover {
+  background: #e3e2df;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #000000 #ffffff;
+  }
+
+  .dark * {
+    scrollbar-color: #ffffff #000000;
+  }
+}

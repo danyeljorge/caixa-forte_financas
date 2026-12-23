@@ -8,6 +8,7 @@ const createDebtSchema = z.object({
   creditor: z.string().min(1, "Credor obrigatório").max(120),
   description: z.string().max(240).optional().nullable(),
   originalAmount: z.coerce.number().positive("Valor original deve ser positivo"),
+  agreedAmount: z.coerce.number().positive("Valor à vista deve ser positivo").optional().nullable(),
   paymentMode: z.enum(["OPEN", "INSTALLMENTS", "PAID_OFF"]).default("OPEN"),
   markAsPaid: z.boolean().optional().default(false),
   installmentVal: z.coerce.number().positive().optional(),
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
       creditor,
       description,
       originalAmount,
+      agreedAmount,
       paymentMode,
       markAsPaid,
       installmentVal,
@@ -139,6 +141,12 @@ export async function POST(req: NextRequest) {
     }
 
     const isPaidOff = paymentMode === "PAID_OFF" || markAsPaid;
+    const cashAgreedAmount =
+      agreedAmount != null
+        ? agreedAmount
+        : isPaidOff
+          ? originalAmount
+          : null;
 
     const created = await prisma.debt.create({
       data: {
@@ -147,8 +155,8 @@ export async function POST(req: NextRequest) {
         description: description ?? null,
         originalAmount,
         status: isPaidOff ? "PAID_OFF" : "OPEN",
-        agreementType: isPaidOff ? "CASH" : null,
-        agreedAmount: isPaidOff ? originalAmount : null,
+        agreementType: cashAgreedAmount !== null ? "CASH" : null,
+        agreedAmount: cashAgreedAmount,
         paidOffAt: isPaidOff ? new Date() : null,
       },
       include: { installments: true },
