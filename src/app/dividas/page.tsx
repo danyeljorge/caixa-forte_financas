@@ -280,6 +280,18 @@ export default function DividasPage() {
     .filter((d) => d.status === "OPEN")
     .reduce((acc, d) => acc + d.originalAmount, 0);
 
+  const openNonInstallmentDebts = debts.filter(
+    (d) => d.status !== "PAID_OFF" && d.agreementType !== "INSTALLMENTS"
+  );
+  const totalOpenCash = openNonInstallmentDebts.reduce(
+    (acc, d) => acc + (d.agreedAmount ?? d.originalAmount),
+    0
+  );
+  const totalOpenCashSavings = openNonInstallmentDebts.reduce(
+    (acc, d) => acc + Math.max(0, d.originalAmount - (d.agreedAmount ?? d.originalAmount)),
+    0
+  );
+
   const totalRemainingInstallments = debts
     .flatMap((d) => d.installments)
     .filter((i) => !i.isPaid)
@@ -303,10 +315,12 @@ export default function DividasPage() {
         </div>
 
         {/* Resumo */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Card>
             <CardContent className="p-5">
-              <p className="text-xs font-medium text-[#4E4543]">Total em Aberto (sem acordo)</p>
+              <p className="text-xs font-medium text-[#4E4543] dark:text-[#9A8E8B]">
+                Total em Aberto (sem acordo)
+              </p>
               <p className="mt-1.5 font-headline text-2xl font-bold text-[#BA1A1A]">
                 {formatCurrency(totalOpenOriginal)}
               </p>
@@ -314,7 +328,24 @@ export default function DividasPage() {
           </Card>
           <Card>
             <CardContent className="p-5">
-              <p className="text-xs font-medium text-[#4E4543]">Saldo Restante em Acordos</p>
+              <p className="text-xs font-medium text-[#4E4543] dark:text-[#9A8E8B]">
+                Total à Vista (com desconto)
+              </p>
+              <p className="mt-1.5 font-headline text-2xl font-bold text-[#0E7C5B]">
+                {formatCurrency(totalOpenCash)}
+              </p>
+              {totalOpenCashSavings > 0 && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Desconto total: {formatCurrency(totalOpenCashSavings)}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-5">
+              <p className="text-xs font-medium text-[#4E4543] dark:text-[#9A8E8B]">
+                Saldo Restante em Acordos
+              </p>
               <p className="mt-1.5 font-headline text-2xl font-bold text-[#AC3400]">
                 {formatCurrency(totalRemainingInstallments)}
               </p>
@@ -339,6 +370,14 @@ export default function DividasPage() {
               const badge = STATUS_BADGE[debt.status];
               const isExpanded = Boolean(expandedIds[debt.id]);
               const paidCount = debt.installments.filter((i) => i.isPaid).length;
+              const discountValue =
+                debt.agreedAmount !== null && debt.originalAmount > debt.agreedAmount
+                  ? debt.originalAmount - debt.agreedAmount
+                  : 0;
+              const discountPercent =
+                discountValue > 0 && debt.originalAmount > 0
+                  ? Math.round((discountValue / debt.originalAmount) * 100)
+                  : 0;
 
               return (
                 <Card key={debt.id}>
@@ -366,6 +405,14 @@ export default function DividasPage() {
                               {debt.agreementType === "CASH" ? "À vista:" : "Acordo:"}{" "}
                               <strong className="text-[#0E7C5B]">
                                 {formatCurrency(debt.agreedAmount)}
+                              </strong>
+                            </span>
+                          )}
+                          {discountValue > 0 && (
+                            <span>
+                              Desconto:{" "}
+                              <strong className="text-[#0E7C5B]">
+                                {formatCurrency(discountValue)} ({discountPercent}%)
                               </strong>
                             </span>
                           )}
