@@ -12,6 +12,8 @@ import {
   Receipt,
   Wallet,
   ArrowRightLeft,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,6 +79,12 @@ const CATEGORIES = [
   "Outros",
 ];
 
+function shiftMonth(ym: string, delta: number): string {
+  const [y, m] = ym.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
 export default function ContasPage() {
   const [month, setMonth] = React.useState(getCurrentReferenceMonth);
   const [incomes, setIncomes] = React.useState<IncomeItem[]>([]);
@@ -98,6 +106,7 @@ export default function ContasPage() {
   const [incomeAmount, setIncomeAmount] = React.useState("");
   const [incomeDay, setIncomeDay] = React.useState("5");
   const [incomeRecurring, setIncomeRecurring] = React.useState(true);
+  const [incomeReferenceMonth, setIncomeReferenceMonth] = React.useState(month);
   const [savingIncome, setSavingIncome] = React.useState(false);
 
   // Bill modal state
@@ -108,6 +117,7 @@ export default function ContasPage() {
   const [billDay, setBillDay] = React.useState("10");
   const [billCategory, setBillCategory] = React.useState("Moradia");
   const [billRecurring, setBillRecurring] = React.useState(true);
+  const [billReferenceMonth, setBillReferenceMonth] = React.useState(month);
   const [savingBill, setSavingBill] = React.useState(false);
 
   const loadAll = React.useCallback(async (targetMonth: string) => {
@@ -159,6 +169,7 @@ export default function ContasPage() {
     setIncomeAmount("");
     setIncomeDay("5");
     setIncomeRecurring(true);
+    setIncomeReferenceMonth(month);
     setIncomeModalOpen(true);
   }
 
@@ -168,6 +179,7 @@ export default function ContasPage() {
     setIncomeAmount(String(item.amount));
     setIncomeDay(String(item.expectedDay));
     setIncomeRecurring(item.isRecurring);
+    setIncomeReferenceMonth(item.referenceMonth || month);
     setIncomeModalOpen(true);
   }
 
@@ -175,12 +187,13 @@ export default function ContasPage() {
     e.preventDefault();
     setSavingIncome(true);
     try {
+      const targetMonth = incomeRecurring ? null : incomeReferenceMonth;
       const payload = {
         title: incomeTitle,
         amount: parseFloat(incomeAmount),
         expectedDay: parseInt(incomeDay, 10),
         isRecurring: incomeRecurring,
-        referenceMonth: incomeRecurring ? null : month,
+        referenceMonth: targetMonth,
       };
 
       const res = await fetch(
@@ -196,7 +209,11 @@ export default function ContasPage() {
         invalidateCache("dashboard:");
         invalidateCache("incomes");
         setIncomeModalOpen(false);
-        await loadAll(month);
+        if (targetMonth && targetMonth !== month) {
+          setMonth(targetMonth);
+        } else {
+          await loadAll(month);
+        }
       }
     } finally {
       setSavingIncome(false);
@@ -225,6 +242,7 @@ export default function ContasPage() {
     setBillDay("10");
     setBillCategory("Moradia");
     setBillRecurring(true);
+    setBillReferenceMonth(month);
     setBillModalOpen(true);
   }
 
@@ -235,6 +253,7 @@ export default function ContasPage() {
     setBillDay(String(item.dueDay));
     setBillCategory(item.category);
     setBillRecurring(item.isRecurring);
+    setBillReferenceMonth(item.referenceMonth || month);
     setBillModalOpen(true);
   }
 
@@ -242,13 +261,14 @@ export default function ContasPage() {
     e.preventDefault();
     setSavingBill(true);
     try {
+      const targetMonth = billRecurring ? null : billReferenceMonth;
       const payload = {
         title: billTitle,
         amount: parseFloat(billAmount),
         dueDay: parseInt(billDay, 10),
         category: billCategory,
         isRecurring: billRecurring,
-        referenceMonth: billRecurring ? null : month,
+        referenceMonth: targetMonth,
       };
 
       const res = await fetch(
@@ -264,7 +284,11 @@ export default function ContasPage() {
         invalidateCache("dashboard:");
         invalidateCache("bills:");
         setBillModalOpen(false);
-        await loadAll(month);
+        if (targetMonth && targetMonth !== month) {
+          setMonth(targetMonth);
+        } else {
+          await loadAll(month);
+        }
       }
     } finally {
       setSavingBill(false);
@@ -356,16 +380,35 @@ export default function ContasPage() {
             >
               <Plus className="h-3.5 w-3.5" /> Novo Gasto
             </Button>
-            <Label htmlFor="month-picker" className="text-xs text-[#4E4543] dark:text-[#9A8E8B]">
-              Mês:
-            </Label>
-            <Input
-              id="month-picker"
-              type="month"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              className="w-40 bg-white dark:bg-[#1B1C1A]"
-            />
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                onClick={() => setMonth((m) => shiftMonth(m, -1))}
+                aria-label="Mês anterior"
+                className="h-9 w-9"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Input
+                id="month-picker"
+                type="month"
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+                className="w-40 bg-white dark:bg-[#1B1C1A]"
+              />
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                onClick={() => setMonth((m) => shiftMonth(m, 1))}
+                aria-label="Próximo mês"
+                className="h-9 w-9"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -684,6 +727,18 @@ export default function ContasPage() {
             />
             Receita recorrente todo mês
           </label>
+          {!incomeRecurring && (
+            <div className="space-y-1.5">
+              <Label htmlFor="income-month">Mês da receita</Label>
+              <Input
+                id="income-month"
+                type="month"
+                required
+                value={incomeReferenceMonth}
+                onChange={(e) => setIncomeReferenceMonth(e.target.value)}
+              />
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
@@ -763,6 +818,18 @@ export default function ContasPage() {
             />
             Conta fixa/recorrente todo mês
           </label>
+          {!billRecurring && (
+            <div className="space-y-1.5">
+              <Label htmlFor="bill-month">Mês da conta</Label>
+              <Input
+                id="bill-month"
+                type="month"
+                required
+                value={billReferenceMonth}
+                onChange={(e) => setBillReferenceMonth(e.target.value)}
+              />
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { invalidateEnsuredMonth } from "@/lib/finance";
 import { requireUserId } from "@/lib/session";
 
 const updateBillSchema = z.object({
@@ -48,6 +49,8 @@ export async function PATCH(
           parsed.data.isRecurring === true ? null : parsed.data.referenceMonth,
       },
     });
+
+    invalidateEnsuredMonth(userId);
 
     return NextResponse.json({ ...updated, amount: Number(updated.amount) });
   } catch (error) {
