@@ -107,9 +107,9 @@ const QUICK_PROMPTS = [
   "Vale a pena quitar dívida ou investir?",
 ];
 
-const DEFAULT_FREE_MODEL: FreeModelOption = {
-  id: "openrouter/free",
-  name: "Auto (Roteador Gratuito)",
+const DEFAULT_MODEL: FreeModelOption = {
+  id: "deepseek/deepseek-v4.1-flash-1214",
+  name: "DeepSeek: DeepSeek V4.1 Flash 1214",
 };
 
 const MODEL_STORAGE_KEY = "caixa-forte-ai-selected-model";
@@ -139,12 +139,12 @@ function ConsultorContent() {
   const [error, setError] = React.useState<string | null>(null);
   const [copiedIndex, setCopiedIndex] = React.useState<number | null>(null);
 
-  // Seletor de modelos gratuitos do OpenRouter
+  // Seletor de modelos do OpenRouter
   const [freeModels, setFreeModels] = React.useState<FreeModelOption[]>([
-    DEFAULT_FREE_MODEL,
+    DEFAULT_MODEL,
   ]);
   const [selectedModel, setSelectedModel] =
-    React.useState<string>("openrouter/free");
+    React.useState<string>(DEFAULT_MODEL.id);
   const [modelsLoading, setModelsLoading] = React.useState(false);
   const [modelSearch, setModelSearch] = React.useState("");
 
@@ -233,11 +233,11 @@ function ConsultorContent() {
     }
   }
 
-  // Carrega modelo salvo
+  // Carrega modelo salvo (evita ficar preso no roteador gratuito antigo)
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     const saved = window.localStorage.getItem(MODEL_STORAGE_KEY);
-    if (saved) setSelectedModel(saved);
+    if (saved && saved !== "openrouter/free") setSelectedModel(saved);
   }, []);
 
   // Busca modelos gratuitos da API do OpenRouter
@@ -473,7 +473,7 @@ function ConsultorContent() {
   }
 
   const activeModelObj =
-    freeModels.find((m) => m.id === selectedModel) ?? DEFAULT_FREE_MODEL;
+    freeModels.find((m) => m.id === selectedModel) ?? DEFAULT_MODEL;
 
   const filteredModels = React.useMemo(() => {
     const q = modelSearch.trim().toLowerCase();

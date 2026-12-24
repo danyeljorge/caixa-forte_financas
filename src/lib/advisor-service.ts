@@ -449,7 +449,8 @@ export async function runFinancialAdvisor(
     "http://localhost:3000";
 
   const requestedModel = params.model?.trim();
-  let model = process.env.OPENROUTER_MODEL || "openrouter/free";
+  let model =
+    process.env.OPENROUTER_MODEL || "deepseek/deepseek-v4.1-flash-1214";
 
   if (requestedModel) {
     const allModels = await getAllOpenRouterModels();
