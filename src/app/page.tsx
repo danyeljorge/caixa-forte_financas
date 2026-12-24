@@ -7,7 +7,7 @@ import {
   ArrowUpCircle,
   CheckCircle2,
   Circle,
-  MessageSquare,
+  Send,
   Loader2,
   ChevronLeft,
   ChevronRight,
@@ -96,8 +96,8 @@ export default function DashboardPage() {
     negativeRiskCount: number;
     topOpportunity: string | null;
   } | null>(null);
-  const [waLoading, setWaLoading] = React.useState(false);
-  const [waFeedback, setWaFeedback] = React.useState<{
+  const [tgLoading, setTgLoading] = React.useState(false);
+  const [tgFeedback, setTgFeedback] = React.useState<{
     type: "ok" | "err";
     text: string;
   } | null>(null);
@@ -245,30 +245,34 @@ export default function DashboardPage() {
     });
   }
 
-  async function handleTestWhatsApp() {
-    setWaLoading(true);
-    setWaFeedback(null);
+  async function handleSendTelegramReport() {
+    setTgLoading(true);
+    setTgFeedback(null);
     try {
-      const res = await fetch("/api/cron/reminders?test=true");
+      const res = await fetch("/api/telegram/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month }),
+      });
       const json = await res.json();
       if (!res.ok) {
-        setWaFeedback({
+        setTgFeedback({
           type: "err",
-          text: json.error || "Falha ao enviar mensagem de teste.",
+          text: json.error || "Falha ao enviar relatório no Telegram.",
         });
       } else {
-        setWaFeedback({
+        setTgFeedback({
           type: "ok",
-          text: `Resumo enviado no WhatsApp (${json.itemsCount ?? 0} pendência(s) nos próx. 2 dias).`,
+          text: `Relatório geral enviado no Telegram (${json.pendingCount ?? 0} pendência(s) no mês).`,
         });
       }
     } catch {
-      setWaFeedback({
+      setTgFeedback({
         type: "err",
-        text: "Erro de rede ao testar envio no WhatsApp.",
+        text: "Erro de rede ao enviar relatório no Telegram.",
       });
     } finally {
-      setWaLoading(false);
+      setTgLoading(false);
     }
   }
 
@@ -348,16 +352,16 @@ export default function DashboardPage() {
             <Button
               variant="emerald"
               size="sm"
-              onClick={handleTestWhatsApp}
-              disabled={waLoading}
+              onClick={handleSendTelegramReport}
+              disabled={tgLoading}
               className="h-9 px-4"
             >
-              {waLoading ? (
+              {tgLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <MessageSquare className="h-3.5 w-3.5" />
+                <Send className="h-3.5 w-3.5" />
               )}
-              Testar envio no WhatsApp
+              Enviar relatório no Telegram
             </Button>
           </div>
         </div>
@@ -375,16 +379,16 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {waFeedback && (
+        {tgFeedback && (
           <div
             className={cn(
               "rounded-2xl border px-4 py-3 text-xs font-medium sm:text-sm",
-              waFeedback.type === "ok"
+              tgFeedback.type === "ok"
                 ? "border-[#0E7C5B]/25 bg-[#E3F5EE] text-[#084C37]"
                 : "border-[#BA1A1A]/25 bg-[#FFDAD6] text-[#93000A]"
             )}
           >
-            {waFeedback.text}
+            {tgFeedback.text}
           </div>
         )}
 
