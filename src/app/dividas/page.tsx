@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronUp,
   Loader2,
+  Pencil,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -79,6 +80,14 @@ export default function DividasPage() {
   });
   const [newMarkAsPaidOff, setNewMarkAsPaidOff] = React.useState(false);
   const [savingDebt, setSavingDebt] = React.useState(false);
+
+  // Editar dívida
+  const [editingDebt, setEditingDebt] = React.useState<DebtItem | null>(null);
+  const [editCreditor, setEditCreditor] = React.useState("");
+  const [editDescription, setEditDescription] = React.useState("");
+  const [editOriginalAmount, setEditOriginalAmount] = React.useState("");
+  const [editCashAmount, setEditCashAmount] = React.useState("");
+  const [savingEditDebt, setSavingEditDebt] = React.useState(false);
 
   // Registrar Acordo
   const [agreementDebt, setAgreementDebt] = React.useState<DebtItem | null>(null);
@@ -203,6 +212,54 @@ export default function DividasPage() {
     invalidateCache("debts");
     invalidateCache("dashboard:");
     await loadDebts();
+  }
+
+  function openEditDebtModal(debt: DebtItem) {
+    setEditingDebt(debt);
+    setEditCreditor(debt.creditor);
+    setEditDescription(debt.description ?? "");
+    setEditOriginalAmount(String(debt.originalAmount));
+    setEditCashAmount(
+      debt.agreedAmount !== null && debt.agreementType !== "INSTALLMENTS"
+        ? String(debt.agreedAmount)
+        : ""
+    );
+  }
+
+  async function handleSaveEditDebt(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingDebt) return;
+    setSavingEditDebt(true);
+    try {
+      const parsedOriginal = parseFloat(editOriginalAmount || "0");
+      const parsedCash = parseFloat(editCashAmount || "0");
+
+      const payload: Record<string, unknown> = {
+        creditor: editCreditor,
+        description: editDescription || null,
+        originalAmount: parsedOriginal,
+      };
+
+      if (editingDebt.agreementType !== "INSTALLMENTS") {
+        payload.agreedAmount =
+          parsedCash > 0 && parsedCash !== parsedOriginal ? parsedCash : null;
+      }
+
+      const res = await fetch(`/api/debts/${editingDebt.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        invalidateCache("debts");
+        invalidateCache("dashboard:");
+        setEditingDebt(null);
+        await loadDebts();
+      }
+    } finally {
+      setSavingEditDebt(false);
+    }
   }
 
   function openAgreementModal(debt: DebtItem) {
@@ -470,6 +527,14 @@ export default function DividasPage() {
                             )}
                           </Button>
                         )}
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => openEditDebtModal(debt)}
+                          aria-label="Editar dívida"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
                         <Button
                           size="icon"
                           variant="ghost"
@@ -824,6 +889,86 @@ export default function DividasPage() {
             </Button>
             <Button type="submit" disabled={savingAgreement}>
               {savingAgreement ? "Gerando..." : "Confirmar Acordo"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Modal Editar Dívida */}
+      <Dialog
+        open={Boolean(editingDebt)}
+        onClose={() => setEditingDebt(null)}
+        title="Editar Dívida"
+      >
+        <form onSubmit={handleSaveEditDebt} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>Credor</Label>
+            <Input
+              required
+              placeholder="Ex: Banco X, Cartão Loja Y..."
+              value={editCreditor}
+              onChange={(e) => setEditCreditor(e.target.value)}
+            />
+          </div>
+
+          {editingDebt?.agreementType !== "INSTALLMENTS" ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Valor real da conta (R$)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  value={editOriginalAmount}
+                  onChange={(e) => setEditOriginalAmount(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Valor à vista (opcional)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="Se houver desconto"
+                  value={editCashAmount}
+                  onChange={(e) => setEditCashAmount(e.target.value)}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <Label>Valor original (R$)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                value={editOriginalAmount}
+                onChange={(e) => setEditOriginalAmount(e.target.value)}
+              />
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label>Observação (opcional)</Label>
+            <Input
+              placeholder="Ex: Negociação Serasa Limpa Nome"
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditingDebt(null)}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={savingEditDebt}>
+              {savingEditDebt ? "Salvando..." : "Salvar"}
             </Button>
           </div>
         </form>

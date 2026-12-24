@@ -69,24 +69,45 @@ enum EventFrequency {
 }
 
 model User {
-  id             String        @id @default(cuid())
-  name           String
-  email          String        @unique
-  cpf            String        @unique
-  passwordHash   String
-  whatsappNumber String?
-  incomes        Income[]
-  bills          MonthlyBill[]
-  expenses       Expense[]
-  debts          Debt[]
-  investments    Investment[]
-  goals          FinancialGoal[]
-  goalTransactions GoalTransaction[]
-  goalAllocations  GoalAllocation[]
-  planningSettings FinancialPlanningSettings?
-  scenarios        FinancialScenario[]
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  id                    String        @id @default(cuid())
+  name                  String
+  email                 String        @unique
+  cpf                   String        @unique
+  passwordHash          String
+  whatsappNumber        String?
+  telegramChatId        String?       @unique
+  telegramLinkCode      String?       @unique
+  telegramLinkExpiresAt DateTime?
+  incomes               Income[]
+  bills                 MonthlyBill[]
+  expenses              Expense[]
+  debts                 Debt[]
+  investments           Investment[]
+  goals                 FinancialGoal[]
+  goalTransactions      GoalTransaction[]
+  goalAllocations       GoalAllocation[]
+  planningSettings      FinancialPlanningSettings?
+  scenarios             FinancialScenario[]
+  advisorMessages       AdvisorMessage[]
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+}
+
+enum AdvisorChannel {
+  WEB
+  TELEGRAM
+}
+
+model AdvisorMessage {
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel   AdvisorChannel @default(TELEGRAM)
+  role      String
+  content   String
+  createdAt DateTime       @default(now())
+
+  @@index([userId, channel, createdAt])
 }
 
 model Income {

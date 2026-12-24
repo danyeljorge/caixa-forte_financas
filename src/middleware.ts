@@ -17,7 +17,7 @@ export default auth((req) => {
     return NextResponse.next();
   }
 
-  if (pathname.startsWith("/api/auth")) {
+  if (pathname.startsWith("/api/auth") || pathname === "/api/telegram/webhook") {
     return NextResponse.next();
   }
 

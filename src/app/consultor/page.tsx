@@ -19,10 +19,12 @@ import {
   RefreshCcwIcon,
   RotateCwIcon,
   SearchIcon,
+  Send,
   ShieldCheck,
   Sparkles,
   ThumbsDownIcon,
   ThumbsUpIcon,
+  Unlink,
 } from "lucide-react";
 
 import { AppShell } from "@/components/app-shell";
@@ -31,6 +33,7 @@ import { Badge } from "@/components/ui/badge";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -87,6 +90,7 @@ import {
   loadAdvisorStore,
   saveAdvisorStore,
 } from "@/lib/advisor-history";
+import { invalidateCache } from "@/lib/client-cache";
 import { cn } from "@/lib/utils";
 
 interface FreeModelOption {
@@ -144,8 +148,90 @@ function ConsultorContent() {
   const [modelsLoading, setModelsLoading] = React.useState(false);
   const [modelSearch, setModelSearch] = React.useState("");
 
+  // Integração Telegram
+  const [telegramOpen, setTelegramOpen] = React.useState(false);
+  const [telegramLoading, setTelegramLoading] = React.useState(false);
+  const [telegramStatus, setTelegramStatus] = React.useState<{
+    linked: boolean;
+    botUsername: string | null;
+    activeCode: string | null;
+    expiresAt: string | null;
+  } | null>(null);
+  const [telegramError, setTelegramError] = React.useState<string | null>(null);
+  const [codeCopied, setCodeCopied] = React.useState(false);
+
   const formRef = React.useRef<HTMLFormElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+
+  const fetchTelegramStatus = React.useCallback(async () => {
+    setTelegramLoading(true);
+    setTelegramError(null);
+    try {
+      const res = await fetch("/api/telegram/link");
+      const json = await res.json();
+      if (!res.ok) {
+        setTelegramError(json.error || "Erro ao consultar Telegram.");
+        return;
+      }
+      setTelegramStatus(json);
+    } catch {
+      setTelegramError("Falha ao consultar vínculo do Telegram.");
+    } finally {
+      setTelegramLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (telegramOpen) {
+      void fetchTelegramStatus();
+    }
+  }, [telegramOpen, fetchTelegramStatus]);
+
+  async function handleGenerateTelegramCode() {
+    setTelegramLoading(true);
+    setTelegramError(null);
+    try {
+      const res = await fetch("/api/telegram/link", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok) {
+        setTelegramError(json.error || "Erro ao gerar código.");
+        return;
+      }
+      setTelegramStatus((prev) => ({
+        linked: prev?.linked ?? false,
+        botUsername: json.botUsername ?? prev?.botUsername ?? null,
+        activeCode: json.code,
+        expiresAt: json.expiresAt,
+      }));
+    } catch {
+      setTelegramError("Falha ao gerar código de vínculo.");
+    } finally {
+      setTelegramLoading(false);
+    }
+  }
+
+  async function handleUnlinkTelegram() {
+    setTelegramLoading(true);
+    setTelegramError(null);
+    try {
+      const res = await fetch("/api/telegram/link", { method: "DELETE" });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setTelegramError(json.error || "Erro ao desvincular.");
+        return;
+      }
+      setTelegramStatus((prev) => ({
+        linked: false,
+        botUsername: prev?.botUsername ?? null,
+        activeCode: null,
+        expiresAt: null,
+      }));
+    } catch {
+      setTelegramError("Falha ao desvincular Telegram.");
+    } finally {
+      setTelegramLoading(false);
+    }
+  }
 
   // Carrega modelo salvo
   React.useEffect(() => {
@@ -317,6 +403,19 @@ function ConsultorContent() {
         setRemaining(json.remainingToday);
       }
 
+      const actionsPerformed = Array.isArray(json.actionsPerformed)
+        ? json.actionsPerformed
+        : [];
+
+      if (
+        actionsPerformed.some(
+          (a: { ok?: boolean; action?: string }) =>
+            a.ok && a.action !== "list" && a.action !== "get_settings" && a.action !== "list_scenarios"
+        )
+      ) {
+        invalidateCache();
+      }
+
       const fullMessages: ChatMessage[] = [
         ...nextMessages,
         {
@@ -324,6 +423,7 @@ function ConsultorContent() {
           role: "assistant",
           content: json.answer,
           modelUsed: json.modelUsed || selectedModel,
+          actions: actionsPerformed,
           feedback: null,
         },
       ];
@@ -408,6 +508,16 @@ function ConsultorContent() {
           {remaining !== null && (
             <Badge variant="outline">{remaining} consultas restantes hoje</Badge>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1.5 rounded-full px-3 text-xs"
+            onClick={() => setTelegramOpen(true)}
+          >
+            <Send className="h-3 w-3 text-[#AC3400] dark:text-[#FFB59D]" />
+            Telegram
+          </Button>
         </div>
       </div>
 
@@ -557,13 +667,31 @@ function ConsultorContent() {
                                         <TraceTitle>
                                           Analisado com{" "}
                                           {formatShortModelName(msg.modelUsed)}
+                                          {msg.actions && msg.actions.length > 0
+                                            ? ` • ${msg.actions.length} ${
+                                                msg.actions.length === 1
+                                                  ? "ação executada"
+                                                  : "ações executadas"
+                                              }`
+                                            : ""}
                                         </TraceTitle>
                                       </TraceLine>
                                     </TraceCollapsibleTrigger>
                                     <TraceCollapsibleContent>
-                                      Contexto financeiro mensal sanitizado
-                                      processado via OpenRouter ({msg.modelUsed}
-                                      ).
+                                      <div>
+                                        Contexto financeiro mensal sanitizado
+                                        processado via OpenRouter ({msg.modelUsed}
+                                        ).
+                                      </div>
+                                      {msg.actions && msg.actions.length > 0 && (
+                                        <ul className="mt-1.5 space-y-1 text-xs">
+                                          {msg.actions.map((act, actIdx) => (
+                                            <li key={actIdx}>
+                                              {act.ok ? "✓" : "✕"} {act.summary}
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      )}
                                     </TraceCollapsibleContent>
                                   </TraceCollapsible>
                                 </Trace>
@@ -819,6 +947,130 @@ function ConsultorContent() {
           </div>
         </Card>
       </MessageScrollerProvider>
+
+      <Dialog
+        open={telegramOpen}
+        onClose={() => setTelegramOpen(false)}
+        title="Consultor IA no Telegram"
+        description="Vincule seu Telegram para cadastrar, editar, deletar e consultar suas finanças direto pelo chat do bot."
+      >
+        <div className="space-y-4">
+          {telegramError && (
+            <div className="rounded-xl border border-[#B3261E]/30 bg-[#FDECEC] px-3 py-2 text-xs text-[#B3261E] dark:border-[#E57373]/30 dark:bg-[#4A1C1C]/40 dark:text-[#FFB4AB]">
+              {telegramError}
+            </div>
+          )}
+
+          {telegramLoading && !telegramStatus ? (
+            <div className="flex items-center gap-2 py-4 text-sm text-[#4E4543] dark:text-[#9A8E8B]">
+              <LoaderCircleIcon className="h-4 w-4 animate-spin" />
+              Verificando vínculo...
+            </div>
+          ) : telegramStatus?.linked ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between rounded-2xl border border-[#0E7C5B]/30 bg-[#E6F4EF] px-4 py-3 text-sm text-[#0E7C5B] dark:border-[#0E7C5B]/40 dark:bg-[#0E7C5B]/15 dark:text-[#7AD9B9]">
+                <span className="font-medium">Telegram vinculado</span>
+                <CircleCheckIcon className="h-4 w-4" />
+              </div>
+              <p className="text-xs text-[#4E4543] dark:text-[#9A8E8B]">
+                Você já pode enviar comandos como{" "}
+                <span className="font-medium">&quot;Gastei 40 no mercado&quot;</span>{" "}
+                ou{" "}
+                <span className="font-medium">&quot;Quais contas estão pendentes?&quot;</span>{" "}
+                direto para o bot{telegramStatus.botUsername ? ` (@${telegramStatus.botUsername})` : ""}.
+              </p>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleUnlinkTelegram}
+                  disabled={telegramLoading}
+                  className="gap-1.5 text-xs text-[#B3261E] hover:text-[#B3261E]"
+                >
+                  <Unlink className="h-3.5 w-3.5" />
+                  Desvincular Telegram
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <ol className="list-decimal space-y-1.5 pl-4 text-xs text-[#4E4543] dark:text-[#9A8E8B]">
+                <li>
+                  Gere um código de vínculo abaixo (válido por 15 minutos).
+                </li>
+                <li>
+                  Abra o bot do Caixa Forte no Telegram
+                  {telegramStatus?.botUsername
+                    ? ` (@${telegramStatus.botUsername})`
+                    : ""}
+                  .
+                </li>
+                <li>
+                  Envie o comando{" "}
+                  <code className="rounded bg-[#F0ECEA] px-1.5 py-0.5 font-mono text-[#1B1C1A] dark:bg-[#2F2C2B] dark:text-[#E3E2DF]">
+                    /vincular CODIGO
+                  </code>
+                  .
+                </li>
+              </ol>
+
+              {telegramStatus?.activeCode ? (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#D1C4C1] bg-[#FAF7F5] px-4 py-3 dark:border-[#4E4543] dark:bg-[#252322]">
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wide text-[#7F7572]">
+                      Comando para enviar no Telegram
+                    </div>
+                    <div className="mt-0.5 font-mono text-base font-bold text-[#1B1C1A] dark:text-[#E3E2DF]">
+                      /vincular {telegramStatus.activeCode}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 text-xs"
+                    onClick={() => {
+                      navigator.clipboard.writeText(
+                        `/vincular ${telegramStatus.activeCode}`
+                      );
+                      setCodeCopied(true);
+                      setTimeout(() => setCodeCopied(false), 2000);
+                    }}
+                  >
+                    {codeCopied ? (
+                      <>
+                        <CheckIcon className="h-3.5 w-3.5" /> Copiado
+                      </>
+                    ) : (
+                      <>
+                        <CopyIcon className="h-3.5 w-3.5" /> Copiar
+                      </>
+                    )}
+                  </Button>
+                </div>
+              ) : null}
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  onClick={handleGenerateTelegramCode}
+                  disabled={telegramLoading}
+                  className="gap-1.5 text-xs"
+                >
+                  {telegramLoading ? (
+                    <LoaderCircleIcon className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  {telegramStatus?.activeCode
+                    ? "Gerar novo código"
+                    : "Gerar código de vínculo"}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </Dialog>
     </div>
   );
 }

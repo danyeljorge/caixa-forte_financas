@@ -7,6 +7,7 @@ const updateDebtSchema = z.object({
   creditor: z.string().min(1).max(120).optional(),
   description: z.string().max(240).nullable().optional(),
   originalAmount: z.coerce.number().positive().optional(),
+  agreedAmount: z.coerce.number().positive().nullable().optional(),
   markAsPaidOff: z.boolean().optional(),
 });
 
@@ -23,7 +24,7 @@ export async function PATCH(
     const { id } = await context.params;
     const existing = await prisma.debt.findFirst({
       where: { id, userId },
-      select: { id: true },
+      select: { id: true, agreementType: true },
     });
     if (!existing) {
       return NextResponse.json({ error: "Dívida não encontrada" }, { status: 404 });
@@ -38,7 +39,14 @@ export async function PATCH(
       );
     }
 
-    const { markAsPaidOff, ...fields } = parsed.data;
+    const { markAsPaidOff, agreedAmount, ...fields } = parsed.data;
+    const agreementUpdate =
+      agreedAmount !== undefined && existing.agreementType !== "INSTALLMENTS"
+        ? {
+            agreedAmount,
+            agreementType: agreedAmount !== null ? ("CASH" as const) : null,
+          }
+        : {};
 
     const updated = await prisma.$transaction(async (tx) => {
       if (markAsPaidOff === true) {
@@ -51,6 +59,7 @@ export async function PATCH(
           where: { id },
           data: {
             ...fields,
+            ...agreementUpdate,
             status: "PAID_OFF",
             paidOffAt: now,
           },
@@ -59,7 +68,10 @@ export async function PATCH(
 
       return tx.debt.update({
         where: { id },
-        data: fields,
+        data: {
+          ...fields,
+          ...agreementUpdate,
+        },
       });
     });
 

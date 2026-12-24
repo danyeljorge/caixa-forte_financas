@@ -1,11 +1,19 @@
 export const HISTORY_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas
 export const THREADS_UPDATED_EVENT = "caixa-forte-ai-threads-updated";
 
+export interface AdvisorActionItem {
+  tool: string;
+  action: string;
+  summary: string;
+  ok: boolean;
+}
+
 export interface ChatMessage {
   id?: string;
   role: "user" | "assistant";
   content: string;
   modelUsed?: string;
+  actions?: AdvisorActionItem[];
   feedback?: "like" | "dislike" | null;
 }
 
