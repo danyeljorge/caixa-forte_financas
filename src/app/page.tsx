@@ -350,7 +350,7 @@ export default function DashboardPage() {
             </Button>
 
             <Button
-              variant="emerald"
+              variant="telegram"
               size="sm"
               onClick={handleSendTelegramReport}
               disabled={tgLoading}

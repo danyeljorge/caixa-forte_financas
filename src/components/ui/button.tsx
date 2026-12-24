@@ -11,6 +11,8 @@ const buttonVariants = cva(
           "bg-[#141010] text-white hover:bg-[#292524] dark:bg-[#E3E2DF] dark:text-[#121412] dark:hover:bg-white shadow-sm",
         emerald:
           "bg-[#E3F5EE] text-[#084C37] border border-[#0E7C5B]/20 hover:bg-[#d2efe4] dark:bg-[#0E7C5B]/20 dark:text-[#6EE7B7] dark:border-[#0E7C5B]/40",
+        telegram:
+          "bg-[#229ED9] text-white hover:bg-[#1B89BD] dark:bg-[#229ED9] dark:text-white dark:hover:bg-[#1B89BD] shadow-sm",
         destructive:
           "bg-[#BA1A1A] text-white hover:bg-[#93000A] dark:bg-[#93000A] dark:text-[#FFDAD6]",
         outline:
