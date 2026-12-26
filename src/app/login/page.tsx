@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { GoogleAuthButton } from "@/components/google-auth-button";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -119,6 +120,10 @@ export default function LoginPage() {
                 )}
               </Button>
             </form>
+
+            <div className="mt-4">
+              <GoogleAuthButton label="Entrar com Google" />
+            </div>
 
             <div className="mt-5 border-t border-[#D1C4C1]/50 pt-4 text-center text-xs text-[#4E4543]">
               Primeiro acesso?{" "}

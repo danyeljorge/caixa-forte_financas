@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { GoogleAuthButton } from "@/components/google-auth-button";
 
 function formatCpfMask(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -216,6 +217,10 @@ export default function CadastroPage() {
                 )}
               </Button>
             </form>
+
+            <div className="mt-4">
+              <GoogleAuthButton label="Cadastrar com Google" />
+            </div>
 
             <div className="mt-5 border-t border-[#D1C4C1]/50 pt-4 text-center text-xs text-[#4E4543]">
               Já possui uma conta?{" "}

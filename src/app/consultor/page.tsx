@@ -12,6 +12,7 @@ import {
   Clock,
   CopyIcon,
   CpuIcon,
+  ExternalLink,
   LoaderCircleIcon,
   MessageCircleDashedIcon,
   PencilIcon,
@@ -126,7 +127,7 @@ function formatShortModelName(modelIdOrName: string): string {
 function ConsultorContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
 
   const chatParam = searchParams.get("chat");
   const newParam = searchParams.get("new");
@@ -150,6 +151,7 @@ function ConsultorContent() {
 
   // Integração Telegram
   const [telegramOpen, setTelegramOpen] = React.useState(false);
+  const [telegramPromptOpen, setTelegramPromptOpen] = React.useState(false);
   const [telegramLoading, setTelegramLoading] = React.useState(false);
   const [telegramStatus, setTelegramStatus] = React.useState<{
     linked: boolean;
@@ -159,6 +161,11 @@ function ConsultorContent() {
   } | null>(null);
   const [telegramError, setTelegramError] = React.useState<string | null>(null);
   const [codeCopied, setCodeCopied] = React.useState(false);
+
+  const telegramPromptKey = React.useMemo(() => {
+    const email = session?.user?.email?.trim().toLowerCase() || "anon";
+    return `caixa-forte-telegram-prompt-seen:${email}`;
+  }, [session?.user?.email]);
 
   const formRef = React.useRef<HTMLFormElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -171,21 +178,55 @@ function ConsultorContent() {
       const json = await res.json();
       if (!res.ok) {
         setTelegramError(json.error || "Erro ao consultar Telegram.");
-        return;
+        return null;
       }
       setTelegramStatus(json);
+      return json as {
+        linked: boolean;
+        botUsername: string | null;
+        activeCode: string | null;
+        expiresAt: string | null;
+      };
     } catch {
       setTelegramError("Falha ao consultar vínculo do Telegram.");
+      return null;
     } finally {
       setTelegramLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
-    if (telegramOpen) {
-      void fetchTelegramStatus();
+    if (sessionStatus !== "authenticated") return;
+    let active = true;
+    void (async () => {
+      const status = await fetchTelegramStatus();
+      if (!active || !status || status.linked) return;
+      if (
+        typeof window !== "undefined" &&
+        !window.localStorage.getItem(telegramPromptKey)
+      ) {
+        setTelegramPromptOpen(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [sessionStatus, fetchTelegramStatus, telegramPromptKey]);
+
+  function dismissTelegramPrompt() {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(telegramPromptKey, "1");
     }
-  }, [telegramOpen, fetchTelegramStatus]);
+    setTelegramPromptOpen(false);
+  }
+
+  async function handleLinkTelegramNow() {
+    dismissTelegramPrompt();
+    setTelegramOpen(true);
+    if (!telegramStatus?.activeCode) {
+      await handleGenerateTelegramCode();
+    }
+  }
 
   async function handleGenerateTelegramCode() {
     setTelegramLoading(true);
@@ -508,16 +549,33 @@ function ConsultorContent() {
           {remaining !== null && (
             <Badge variant="outline">{remaining} consultas restantes hoje</Badge>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 gap-1.5 rounded-full px-3 text-xs"
-            onClick={() => setTelegramOpen(true)}
-          >
-            <Send className="h-3 w-3 text-[#AC3400] dark:text-[#FFB59D]" />
-            Telegram
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1.5 rounded-full px-3 text-xs"
+              onClick={() => {
+                setTelegramOpen(true);
+                void fetchTelegramStatus();
+              }}
+            >
+              <Send className="h-3 w-3 text-[#AC3400] dark:text-[#FFB59D]" />
+              Telegram
+            </Button>
+            {telegramStatus && !telegramStatus.linked && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTelegramOpen(true);
+                  void fetchTelegramStatus();
+                }}
+                className="text-[11px] font-medium text-[#AC3400] hover:underline dark:text-[#FFB59D]"
+              >
+                Clique aqui para vincular
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -949,6 +1007,39 @@ function ConsultorContent() {
       </MessageScrollerProvider>
 
       <Dialog
+        open={telegramPromptOpen}
+        onClose={dismissTelegramPrompt}
+        title="Vincular Consultor IA ao Telegram"
+        description="Deseja vincular o seu Consultor de IA ao Telegram?"
+      >
+        <div className="space-y-4">
+          <p className="text-xs leading-relaxed text-[#4E4543] dark:text-[#9A8E8B]">
+            Ao vincular seu Telegram, você pode registrar gastos, consultar
+            contas e conversar com o Consultor de IA diretamente pelo chat do
+            bot.
+          </p>
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={dismissTelegramPrompt}
+              className="text-xs"
+            >
+              Vincular depois
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void handleLinkTelegramNow()}
+              className="gap-1.5 text-xs"
+            >
+              <Send className="h-3.5 w-3.5" />
+              Vincular agora
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
         open={telegramOpen}
         onClose={() => setTelegramOpen(false)}
         title="Consultor IA no Telegram"
@@ -977,9 +1068,38 @@ function ConsultorContent() {
                 <span className="font-medium">&quot;Gastei 40 no mercado&quot;</span>{" "}
                 ou{" "}
                 <span className="font-medium">&quot;Quais contas estão pendentes?&quot;</span>{" "}
-                direto para o bot{telegramStatus.botUsername ? ` (@${telegramStatus.botUsername})` : ""}.
+                direto para o bot
+                {telegramStatus.botUsername ? (
+                  <>
+                    {" "}
+                    (
+                    <a
+                      href={`https://t.me/${telegramStatus.botUsername}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-[#AC3400] underline underline-offset-2 dark:text-[#FFB59D]"
+                    >
+                      @{telegramStatus.botUsername}
+                    </a>
+                    )
+                  </>
+                ) : (
+                  ""
+                )}
+                .
               </p>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                {telegramStatus.botUsername && (
+                  <a
+                    href={`https://t.me/${telegramStatus.botUsername}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#D1C4C1] px-3 py-1.5 text-xs font-medium text-[#1B1C1A] transition-colors hover:bg-[#FAF7F5] dark:border-[#4E4543] dark:text-[#E3E2DF] dark:hover:bg-[#252322]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Abrir bot no Telegram
+                  </a>
+                )}
                 <Button
                   type="button"
                   variant="outline"
@@ -1000,9 +1120,23 @@ function ConsultorContent() {
                 </li>
                 <li>
                   Abra o bot do Caixa Forte no Telegram
-                  {telegramStatus?.botUsername
-                    ? ` (@${telegramStatus.botUsername})`
-                    : ""}
+                  {telegramStatus?.botUsername ? (
+                    <>
+                      {" "}
+                      (
+                      <a
+                        href={`https://t.me/${telegramStatus.botUsername}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-[#AC3400] underline underline-offset-2 dark:text-[#FFB59D]"
+                      >
+                        @{telegramStatus.botUsername}
+                      </a>
+                      )
+                    </>
+                  ) : (
+                    ""
+                  )}
                   .
                 </li>
                 <li>
@@ -1050,7 +1184,18 @@ function ConsultorContent() {
                 </div>
               ) : null}
 
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {telegramStatus?.botUsername && (
+                  <a
+                    href={`https://t.me/${telegramStatus.botUsername}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#D1C4C1] px-4 text-xs font-medium text-[#1B1C1A] transition-colors hover:bg-[#FAF7F5] dark:border-[#4E4543] dark:text-[#E3E2DF] dark:hover:bg-[#252322]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Ir para @{telegramStatus.botUsername}
+                  </a>
+                )}
                 <Button
                   type="button"
                   onClick={handleGenerateTelegramCode}

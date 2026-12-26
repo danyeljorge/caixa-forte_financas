@@ -3,6 +3,40 @@ export function getTelegramBotToken(): string | null {
   return token || null;
 }
 
+let cachedBotUsername: string | null = null;
+
+export async function getTelegramBotUsername(): Promise<string | null> {
+  const envUsername = process.env.TELEGRAM_BOT_USERNAME?.trim()
+    .replace(/^@/, "")
+    .split(/\s+/)[0];
+  if (envUsername) return envUsername;
+
+  if (cachedBotUsername) return cachedBotUsername;
+
+  const token = getTelegramBotToken();
+  if (!token) return null;
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/getMe`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      ok?: boolean;
+      result?: { username?: string };
+    };
+    const username = json.ok ? json.result?.username?.trim() : undefined;
+    if (username) {
+      cachedBotUsername = username.replace(/^@/, "");
+      return cachedBotUsername;
+    }
+  } catch {
+    // ignora falha de rede ao consultar getMe
+  }
+
+  return null;
+}
+
 function splitTelegramText(text: string, maxLen = 3900): string[] {
   if (text.length <= maxLen) return [text];
   const chunks: string[] = [];

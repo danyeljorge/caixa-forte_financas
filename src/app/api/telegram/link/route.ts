@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/session";
+import { getTelegramBotUsername } from "@/lib/telegram";
 
 function generateLinkCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -38,9 +39,11 @@ export async function GET() {
       Boolean(user.telegramLinkExpiresAt) &&
       user.telegramLinkExpiresAt!.getTime() > Date.now();
 
+    const botUsername = await getTelegramBotUsername();
+
     return NextResponse.json({
       linked: Boolean(user.telegramChatId),
-      botUsername: process.env.TELEGRAM_BOT_USERNAME || null,
+      botUsername,
       activeCode: hasValidCode ? user.telegramLinkCode : null,
       expiresAt: hasValidCode ? user.telegramLinkExpiresAt : null,
     });
@@ -71,10 +74,12 @@ export async function POST() {
       },
     });
 
+    const botUsername = await getTelegramBotUsername();
+
     return NextResponse.json({
       code,
       expiresAt,
-      botUsername: process.env.TELEGRAM_BOT_USERNAME || null,
+      botUsername,
     });
   } catch (error) {
     console.error("Erro em POST /api/telegram/link:", error);
