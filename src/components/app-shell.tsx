@@ -166,8 +166,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className={cn(
                       "flex items-center justify-between rounded-full px-4 py-2.5 text-[13px] font-semibold transition-all duration-150",
                       isActive
-                        ? "bg-[#141010] text-white dark:bg-[#E3E2DF] dark:text-[#121412] shadow-sm"
-                        : "text-[#4E4543] hover:bg-[#E9E8E4]/70 hover:text-[#1B1C1A] dark:text-[#9A8E8B] dark:hover:bg-[#292A28] dark:hover:text-[#E3E2DF]"
+                        ? "bg-[#141010] text-white dark:bg-white dark:text-[#090C15] shadow-sm"
+                        : "text-[#4E4543] hover:bg-[#E9E8E4]/70 hover:text-[#1B1C1A] dark:text-[#8E95A8] dark:hover:bg-white/[0.06] dark:hover:text-[#F4F5F8]"
                     )}
                   >
                     <span className="flex items-center gap-3">
@@ -347,16 +347,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F5] text-[#1B1C1A] dark:bg-[#121412] dark:text-[#E3E2DF] flex flex-col lg:flex-row transition-colors duration-150">
+    <div className="min-h-screen bg-[#FAF9F5] text-[#1B1C1A] dark:bg-[#090C15] dark:bg-[radial-gradient(ellipse_at_top_right,rgba(99,102,241,0.12),transparent_50%),radial-gradient(ellipse_at_bottom_left,rgba(16,185,129,0.08),transparent_45%)] dark:text-[#F4F5F8] flex flex-col lg:flex-row transition-colors duration-150">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 overflow-y-auto bg-[#F5F4F0] border-r border-[#D1C4C1]/60 dark:bg-[#1B1C1A] dark:border-[#4E4543]/60 justify-between p-6">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 overflow-y-auto bg-[#F5F4F0] border-r border-[#D1C4C1]/60 dark:bg-[#0D101B]/95 dark:border-white/[0.07] justify-between p-6">
         {renderSidebarContent(false)}
       </aside>
 
       {/* Mobile Lateral Drawer (fechado por padrão) */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px] lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
           aria-hidden="true"
         />
@@ -364,7 +364,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside
         aria-label="Menu lateral"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col justify-between overflow-y-auto bg-[#F5F4F0] border-r border-[#D1C4C1]/60 dark:bg-[#1B1C1A] dark:border-[#4E4543]/60 p-6 shadow-xl transition-transform duration-200 ease-out lg:hidden",
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col justify-between overflow-y-auto bg-[#F5F4F0] border-r border-[#D1C4C1]/60 dark:bg-[#0D101B] dark:border-white/[0.07] p-6 shadow-xl transition-transform duration-200 ease-out lg:hidden",
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -372,7 +372,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#D1C4C1]/60 bg-[#FAF9F5]/95 dark:border-[#4E4543]/60 dark:bg-[#121412]/95 px-4 py-3 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#D1C4C1]/60 bg-[#FAF9F5]/95 dark:border-white/[0.07] dark:bg-[#090C15]/90 px-4 py-3 backdrop-blur-md lg:hidden">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -427,7 +427,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <main className="flex-1 lg:pl-64 pb-10">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
           {children}
         </div>
       </main>

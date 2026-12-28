@@ -38,7 +38,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#FAF9F5",
+  themeColor: "#090C15",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -54,7 +54,7 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${spaceGrotesk.variable} ${instrumentSans.variable} ${spaceMono.variable}`}
+      className={`dark ${spaceGrotesk.variable} ${instrumentSans.variable} ${spaceMono.variable}`}
     >
       <body className="font-sans">
         <Providers>{children}</Providers>

@@ -59,6 +59,152 @@ export interface DashboardObligationItem {
   paidAt: string | null;
 }
 
+export interface MonthlyFlowPoint {
+  month: string;
+  label: string;
+  income: number;
+  expenses: number;
+  freeBalance: number;
+}
+
+const SHORT_MONTH_LABELS = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+];
+
+function buildPreviousMonths(referenceMonth: string, count: number): string[] {
+  const [y, m] = referenceMonth.split("-").map(Number);
+  const result: string[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    result.push(
+      `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`
+    );
+  }
+  return result;
+}
+
+export async function getMonthlyFlowHistory(
+  referenceMonth: string,
+  userId: string,
+  monthsCount = 5
+): Promise<MonthlyFlowPoint[]> {
+  const months = buildPreviousMonths(referenceMonth, monthsCount);
+  const firstRange = getMonthDateRange(months[0]);
+  const lastRange = getMonthDateRange(months[months.length - 1]);
+
+  const [incomes, bills, billPayments, installments, expenses] =
+    await Promise.all([
+      prisma.income.findMany({
+        where: {
+          userId,
+          OR: [{ isRecurring: true }, { referenceMonth: { in: months } }],
+        },
+        select: { amount: true, isRecurring: true, referenceMonth: true },
+      }),
+      prisma.monthlyBill.findMany({
+        where: {
+          userId,
+          OR: [{ isRecurring: true }, { referenceMonth: { in: months } }],
+        },
+        select: { id: true, amount: true, isRecurring: true, referenceMonth: true },
+      }),
+      prisma.billPayment.findMany({
+        where: {
+          referenceMonth: { in: months },
+          bill: { userId },
+        },
+        select: {
+          billId: true,
+          referenceMonth: true,
+          paidAmount: true,
+          bill: { select: { amount: true } },
+        },
+      }),
+      prisma.debtInstallment.findMany({
+        where: {
+          debt: { userId },
+          dueDate: { gte: firstRange.start, lte: lastRange.end },
+        },
+        select: { amount: true, dueDate: true },
+      }),
+      prisma.expense.findMany({
+        where: {
+          userId,
+          referenceMonth: { in: months },
+        },
+        select: { amount: true, referenceMonth: true },
+      }),
+    ]);
+
+  const paymentsByMonth = new Map<string, Map<string, number>>();
+  for (const bp of billPayments) {
+    let map = paymentsByMonth.get(bp.referenceMonth);
+    if (!map) {
+      map = new Map();
+      paymentsByMonth.set(bp.referenceMonth, map);
+    }
+    map.set(bp.billId, Number(bp.paidAmount ?? bp.bill.amount));
+  }
+
+  return months.map((m) => {
+    const [, mm] = m.split("-").map(Number);
+    const label = SHORT_MONTH_LABELS[(mm - 1) % 12] ?? m;
+
+    const monthIncome = incomes.reduce((acc, inc) => {
+      if (inc.isRecurring || inc.referenceMonth === m) {
+        return acc + Number(inc.amount);
+      }
+      return acc;
+    }, 0);
+
+    const monthPayments = paymentsByMonth.get(m);
+    const monthBills = bills.reduce((acc, b) => {
+      if (monthPayments?.has(b.id)) {
+        return acc + (monthPayments.get(b.id) ?? 0);
+      }
+      if (b.isRecurring || b.referenceMonth === m) {
+        return acc + Number(b.amount);
+      }
+      return acc;
+    }, 0);
+
+    const { start, end } = getMonthDateRange(m);
+    const monthInstallments = installments.reduce((acc, inst) => {
+      if (inst.dueDate >= start && inst.dueDate <= end) {
+        return acc + Number(inst.amount);
+      }
+      return acc;
+    }, 0);
+
+    const monthExpenses = expenses.reduce((acc, exp) => {
+      if (exp.referenceMonth === m) {
+        return acc + Number(exp.amount);
+      }
+      return acc;
+    }, 0);
+
+    const totalOut = monthBills + monthInstallments + monthExpenses;
+    return {
+      month: m,
+      label,
+      income: monthIncome,
+      expenses: totalOut,
+      freeBalance: monthIncome - totalOut,
+    };
+  });
+}
+
 export async function getMonthlyDashboardData(
   referenceMonth: string,
   userId: string
@@ -67,7 +213,7 @@ export async function getMonthlyDashboardData(
 
   const { start, end } = getMonthDateRange(referenceMonth);
 
-  const [incomes, billPayments, installments, expenses, debts, investments] =
+  const [incomes, billPayments, installments, expenses, debts, investments, monthlyFlow] =
     await Promise.all([
       prisma.income.findMany({
         where: {
@@ -109,6 +255,7 @@ export async function getMonthlyDashboardData(
       prisma.investment.findMany({
         where: { userId },
       }),
+      getMonthlyFlowHistory(referenceMonth, userId, 5),
     ]);
 
   const totalIncome = incomes.reduce((acc, inc) => acc + Number(inc.amount), 0);
@@ -225,6 +372,7 @@ export async function getMonthlyDashboardData(
       monthlyDeposit: totalMonthlyDeposit,
       assetsCount: investments.length,
     },
+    monthlyFlow,
   };
 }
 

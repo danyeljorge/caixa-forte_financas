@@ -12,7 +12,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
-  ArrowRight,
   Handshake,
   TrendingUp,
   Receipt,
@@ -21,8 +20,6 @@ import {
   Pencil,
   Trash2,
   ArrowRightLeft,
-  Target,
-  CalendarRange,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
@@ -44,7 +41,15 @@ import {
   getCurrentReferenceMonth,
 } from "@/lib/utils";
 import { getCached, invalidateCache, setCached } from "@/lib/client-cache";
-import type { DashboardObligationItem } from "@/lib/finance";
+import {
+  RevenueFlowChart,
+  ExpenseSplitChart,
+} from "@/components/dashboard-charts";
+import { DashboardWalletPanel } from "@/components/dashboard-wallet-panel";
+import type {
+  DashboardObligationItem,
+  MonthlyFlowPoint,
+} from "@/lib/finance";
 
 interface DashboardData {
   referenceMonth: string;
@@ -55,6 +60,7 @@ interface DashboardData {
   freeBalance: number;
   pendingCount: number;
   obligations: DashboardObligationItem[];
+  monthlyFlow?: MonthlyFlowPoint[];
   debtsSummary: {
     activeCount: number;
     remainingAmount: number;
@@ -305,31 +311,31 @@ export default function DashboardPage() {
         {/* Top Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="font-headline text-2xl font-bold tracking-tight text-[#1B1C1A] dark:text-[#E3E2DF] sm:text-[28px]">
-              Visão Geral
+            <h1 className="font-headline text-2xl font-bold tracking-tight text-[#1B1C1A] dark:text-[#F4F5F8] sm:text-[30px]">
+              Meu Dashboard
             </h1>
-            <p className="text-xs text-[#4E4543] dark:text-[#9A8E8B] sm:text-sm">
-              Controle mensal de receitas, contas fixas e parcelas de acordos
+            <p className="text-xs text-[#4E4543] dark:text-[#8E95A8] sm:text-sm">
+              Controle mensal de receitas, contas fixas, metas e acordos
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center rounded-full border border-[#D1C4C1] bg-white dark:border-[#4E4543] dark:bg-[#1B1C1A] px-1.5 py-1 shadow-xs">
+            <div className="flex items-center rounded-full border border-[#D1C4C1] bg-white dark:border-white/[0.1] dark:bg-[#131724] px-1.5 py-1 shadow-xs">
               <button
                 type="button"
                 onClick={() => setMonth((m) => shiftMonth(m, -1))}
-                className="rounded-full p-1.5 text-[#4E4543] hover:bg-[#EFEEEA] hover:text-[#1B1C1A] dark:text-[#9A8E8B] dark:hover:bg-[#292A28] dark:hover:text-[#E3E2DF]"
+                className="rounded-full p-1.5 text-[#4E4543] hover:bg-[#EFEEEA] hover:text-[#1B1C1A] dark:text-[#8E95A8] dark:hover:bg-white/[0.08] dark:hover:text-white"
                 aria-label="Mês anterior"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="min-w-[138px] text-center text-xs font-semibold text-[#1B1C1A] dark:text-[#E3E2DF] sm:text-[13px]">
+              <span className="min-w-[138px] text-center text-xs font-semibold text-[#1B1C1A] dark:text-[#F4F5F8] sm:text-[13px]">
                 {formatReferenceMonth(month)}
               </span>
               <button
                 type="button"
                 onClick={() => setMonth((m) => shiftMonth(m, 1))}
-                className="rounded-full p-1.5 text-[#4E4543] hover:bg-[#EFEEEA] hover:text-[#1B1C1A] dark:text-[#9A8E8B] dark:hover:bg-[#292A28] dark:hover:text-[#E3E2DF]"
+                className="rounded-full p-1.5 text-[#4E4543] hover:bg-[#EFEEEA] hover:text-[#1B1C1A] dark:text-[#8E95A8] dark:hover:bg-white/[0.08] dark:hover:text-white"
                 aria-label="Próximo mês"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -343,7 +349,7 @@ export default function DashboardPage() {
                 setEditingExpense(null);
                 setExpenseModalOpen(true);
               }}
-              className="h-9 px-4"
+              className="h-9 px-4 dark:bg-white dark:text-[#090C15] dark:hover:bg-white/90"
             >
               <Plus className="h-3.5 w-3.5" />
               Novo Gasto
@@ -392,315 +398,188 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Bento Hero Grid */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left 7 Cols: Saldo Livre Real + Distribuição + 3 Mini Cards */}
-          <Card className="lg:col-span-7">
-            <CardContent className="p-5 sm:p-6 space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-medium text-[#4E4543] dark:text-[#9A8E8B]">
-                    Saldo Livre Real
-                  </p>
+        {/* Main Bento Grid: Left 8 cols (Analytics) + Right 4 cols (Wallet & Agenda) */}
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+          {/* Left 8 Cols */}
+          <div className="xl:col-span-8 flex flex-col gap-5">
+            {/* Row 1: Hero Mint-Lime Balance Card + Stacked Income & Expense */}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              {/* Hero Card: Saldo Livre Real */}
+              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#67E8D0] via-[#86EFAC] to-[#D4FC79] p-5 text-[#0A0D16] shadow-[0_12px_36px_rgba(110,231,183,0.22)] lg:col-span-7 sm:p-6 flex flex-col justify-between gap-5">
+                {/* Subtle geometric fold decoration */}
+                <div className="pointer-events-none absolute -right-12 -bottom-12 h-48 w-48 rotate-12 rounded-[40px] bg-black/[0.06]" />
+                <div className="pointer-events-none absolute right-6 top-6 h-24 w-24 rounded-full bg-white/25 blur-2xl" />
+
+                <div className="relative space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#0A0D16]/75">
+                      Saldo Livre Real
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#0A0D16]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#0A0D16]">
+                      <TrendingUp className="h-3 w-3" />
+                      {freePct}% livre
+                    </span>
+                  </div>
+
                   <p
                     className={cn(
-                      "mt-1 font-headline text-3xl font-bold tracking-tight sm:text-[40px] sm:leading-[46px]",
-                      freeBalance >= 0
-                        ? "text-[#1B1C1A] dark:text-[#E3E2DF]"
-                        : "text-[#BA1A1A] dark:text-[#FFB4AB]"
+                      "font-headline text-3xl font-bold tracking-tight sm:text-[40px] sm:leading-[44px]",
+                      freeBalance < 0 && "text-[#93000A]"
                     )}
                   >
                     {loading && !data ? "..." : formatCurrency(freeBalance)}
                   </p>
-                  <p className="mt-2 max-w-md text-xs text-[#4E4543] dark:text-[#9A8E8B] leading-relaxed">
-                    Valor disponível após contas fixas, gastos avulsos e acordos Serasa do mês.
+                  <p className="text-xs font-medium text-[#0A0D16]/75">
+                    {paidBillsPct}% das contas pagas • {formatCurrency(totalPaid)} quitado no mês
                   </p>
                 </div>
 
-                <Badge variant={freeBalance >= 0 ? "default" : "destructive"} className="px-3 py-1">
-                  <TrendingUp className="h-3 w-3" />
-                  {freePct}% da receita livre
-                </Badge>
-              </div>
-
-              {/* Distribuição da Receita */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-[#4E4543] dark:text-[#9A8E8B]">
-                    Distribuição da Receita ({formatCurrency(totalIncome)})
-                  </span>
-                  <span className="font-semibold text-[#0E7C5B] dark:text-[#6EE7B7]">
-                    {paidBillsPct}% das contas pagas
-                  </span>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EFEEEA] dark:bg-[#292A28] flex">
-                  <div
-                    className="h-full bg-[#0E7C5B] transition-all duration-300"
-                    style={{ width: `${paidWidth}%` }}
-                  />
-                  <div
-                    className="h-full bg-[#AC3400] transition-all duration-300"
-                    style={{ width: `${unpaidWidth}%` }}
-                  />
-                </div>
-                <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#4E4543] dark:text-[#9A8E8B]">
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[#0E7C5B]" /> Já pago
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[#AC3400]" /> A vencer
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[#D1C4C1] dark:bg-[#4E4543]" /> Saldo livre
-                  </span>
-                </div>
-              </div>
-
-              {/* 3 Nested Mini Cards */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl border border-[#D1C4C1]/50 bg-[#FAF9F5] dark:border-[#4E4543]/50 dark:bg-[#1F201E] p-3.5">
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#4E4543] dark:text-[#9A8E8B]">
-                    <span>Receita do Mês</span>
-                    <ArrowUpCircle className="h-4 w-4 text-[#0E7C5B]" />
+                {/* Progress Bar inside Hero */}
+                <div className="relative space-y-1.5">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#0A0D16]/15 flex">
+                    <div
+                      className="h-full bg-[#0A0D16] transition-all duration-300"
+                      style={{ width: `${paidWidth}%` }}
+                    />
+                    <div
+                      className="h-full bg-[#AC3400]/75 transition-all duration-300"
+                      style={{ width: `${unpaidWidth}%` }}
+                    />
                   </div>
-                  <p className="mt-1.5 font-headline text-lg font-bold text-[#1B1C1A] dark:text-[#E3E2DF]">
-                    {loading && !data ? "..." : formatCurrency(totalIncome)}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#7F7572] dark:text-[#9A8E8B]">
-                    Entradas previstas
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-[#D1C4C1]/50 bg-[#FAF9F5] dark:border-[#4E4543]/50 dark:bg-[#1F201E] p-3.5">
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#4E4543] dark:text-[#9A8E8B]">
-                    <span>Saídas do Mês</span>
-                    <ArrowDownCircle className="h-4 w-4 text-[#AC3400]" />
+                  <div className="flex items-center justify-between text-[10px] font-semibold text-[#0A0D16]/70">
+                    <span>Pago: {formatCurrency(totalPaid)}</span>
+                    <span>A vencer: {formatCurrency(totalUnpaid)}</span>
                   </div>
-                  <p className="mt-1.5 font-headline text-lg font-bold text-[#1B1C1A] dark:text-[#E3E2DF]">
-                    {loading && !data ? "..." : formatCurrency(totalObligations)}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#7F7572] dark:text-[#9A8E8B]">
-                    {data?.obligations.length ?? 0} lançamento(s) no mês
-                  </p>
                 </div>
 
-                <div className="rounded-2xl border border-[#D1C4C1]/50 bg-[#FAF9F5] dark:border-[#4E4543]/50 dark:bg-[#1F201E] p-3.5">
-                  <div className="flex items-center justify-between text-[11px] font-medium text-[#4E4543] dark:text-[#9A8E8B]">
-                    <span>Total já Pago</span>
-                    <CheckCircle2 className="h-4 w-4 text-[#0E7C5B]" />
-                  </div>
-                  <p className="mt-1.5 font-headline text-lg font-bold text-[#0E7C5B] dark:text-[#6EE7B7]">
-                    {loading && !data ? "..." : formatCurrency(totalPaid)}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#7F7572] dark:text-[#9A8E8B]">
-                    {data?.pendingCount ?? 0} pendência(s) no mês
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Right 5 Cols: Consultor IA + Acordos + Investimentos */}
-          <div className="lg:col-span-5 flex flex-col gap-5">
-            <Card className="flex-1">
-              <CardContent className="p-5 sm:p-6 flex flex-col justify-between h-full gap-4">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="h-9 w-9 rounded-full bg-[#FFEDE8] text-[#AC3400] flex items-center justify-center">
-                        <Sparkles className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <p className="font-headline text-sm font-bold text-[#1B1C1A] dark:text-[#E3E2DF]">
-                          Consultor IA
-                        </p>
-                        <p className="text-[11px] text-[#7F7572] dark:text-[#9A8E8B]">
-                          Análise de {formatReferenceMonth(month)}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge variant="outline">Dados reais</Badge>
-                  </div>
-
-                  <p className="text-xs text-[#4E4543] dark:text-[#9A8E8B] leading-relaxed">
-                    {totalObligations === 0
-                      ? "Cadastre suas receitas e contas mensais para receber recomendações personalizadas de orçamento e quitação de dívidas."
-                      : `Você já quitou ${paidBillsPct}% das obrigações do mês. ${
-                          freeBalance > 0
-                            ? `Com ${formatCurrency(freeBalance)} de saldo livre, você pode acelerar metas ou reservar para liquidez.`
-                            : "Seu orçamento está apertado este mês — peça uma priorização estratégica ao Consultor IA."
-                        }`}
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-[#D1C4C1]/40">
-                  <span className="text-[11px] text-[#7F7572]">
-                    Quer simular outro cenário?
-                  </span>
-                  <Link href="/consultor">
-                    <Button size="sm">
-                      Analisar mês <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
+                {/* Pill Action Buttons */}
+                <div className="relative flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingExpense(null);
+                      setExpenseModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0A0D16] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-transform hover:scale-[1.02]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Novo Gasto
+                  </button>
+                  <Link
+                    href="/contas"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-4 py-2 text-xs font-semibold text-[#0A0D16] shadow-sm transition-transform hover:scale-[1.02]"
+                  >
+                    <Receipt className="h-3.5 w-3.5" />
+                    Contas
+                  </Link>
+                  <Link
+                    href="/consultor"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0A0D16] shadow-sm transition-transform hover:scale-105"
+                    title="Consultar IA"
+                    aria-label="Consultar IA"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
                   </Link>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <Link href="/dividas" className="group">
-                <Card className="h-full transition-colors group-hover:border-[#AC3400]/50">
-                  <CardContent className="p-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="h-7 w-7 rounded-full bg-[#FEF3C7] text-[#B45309] flex items-center justify-center">
-                          <Handshake className="h-3.5 w-3.5" />
-                        </div>
-                        <span className="text-xs font-semibold text-[#1B1C1A] dark:text-[#E3E2DF]">
-                          Acordos
-                        </span>
-                      </div>
-                      <ArrowRight className="h-3.5 w-3.5 text-[#7F7572] group-hover:translate-x-0.5 transition-transform" />
+              {/* Stacked Income & Expense Mini Cards */}
+              <div className="lg:col-span-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+                {/* Receitas */}
+                <div className="relative overflow-hidden rounded-3xl border border-[#D1C4C1]/60 bg-white p-5 shadow-sm dark:border-white/[0.08] dark:bg-[#131724] dark:shadow-[0_8px_30px_rgba(0,0,0,0.28)] flex flex-col justify-between">
+                  <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-[#4ADE80]/15 blur-2xl" />
+                  <div className="relative flex items-center justify-between">
+                    <span className="text-xs font-medium text-[#4E4543] dark:text-[#8E95A8]">
+                      Receitas do Mês
+                    </span>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#4ADE80]/15 text-[#0E7C5B] dark:text-[#4ADE80]">
+                      <ArrowUpCircle className="h-4 w-4" />
                     </div>
+                  </div>
+                  <div className="relative mt-2 flex items-end justify-between gap-2">
                     <div>
-                      <p className="font-headline text-lg font-bold text-[#1B1C1A] dark:text-[#E3E2DF]">
-                        {loading && !data
-                          ? "..."
-                          : formatCurrency(data?.debtsSummary.remainingAmount)}
+                      <p className="font-headline text-2xl font-bold text-[#1B1C1A] dark:text-[#F4F5F8]">
+                        {loading && !data ? "..." : formatCurrency(totalIncome)}
                       </p>
-                      <p className="text-[11px] text-[#7F7572] dark:text-[#9A8E8B]">
-                        {data?.debtsSummary.activeCount ?? 0} ativa(s) •{" "}
-                        {data?.debtsSummary.paidPercent ?? 0}% quitado
+                      <p className="mt-0.5 text-[11px] text-[#7F7572] dark:text-[#8E95A8]">
+                        Entradas previstas
                       </p>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFEEEA] dark:bg-[#292A28]">
-                      <div
-                        className="h-full bg-[#AC3400]"
-                        style={{ width: `${data?.debtsSummary.paidPercent ?? 0}%` }}
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
+                    <span className="rounded-full bg-[#9FE870] px-2.5 py-0.5 text-[11px] font-bold text-[#0A0D16]">
+                      Entradas
+                    </span>
+                  </div>
+                </div>
 
-              <Link href="/investimentos" className="group">
-                <Card className="h-full transition-colors group-hover:border-[#0E7C5B]/50">
-                  <CardContent className="p-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="h-7 w-7 rounded-full bg-[#E3F5EE] text-[#0E7C5B] flex items-center justify-center">
-                          <TrendingUp className="h-3.5 w-3.5" />
-                        </div>
-                        <span className="text-xs font-semibold text-[#1B1C1A] dark:text-[#E3E2DF]">
-                          Investimentos
-                        </span>
-                      </div>
-                      <ArrowRight className="h-3.5 w-3.5 text-[#7F7572] group-hover:translate-x-0.5 transition-transform" />
+                {/* Saídas */}
+                <div className="relative overflow-hidden rounded-3xl border border-[#D1C4C1]/60 bg-white p-5 shadow-sm dark:border-white/[0.08] dark:bg-[#131724] dark:shadow-[0_8px_30px_rgba(0,0,0,0.28)] flex flex-col justify-between">
+                  <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-[#FB7185]/15 blur-2xl" />
+                  <div className="relative flex items-center justify-between">
+                    <span className="text-xs font-medium text-[#4E4543] dark:text-[#8E95A8]">
+                      Saídas do Mês
+                    </span>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FB7185]/15 text-[#AC3400] dark:text-[#FB7185]">
+                      <ArrowDownCircle className="h-4 w-4" />
                     </div>
+                  </div>
+                  <div className="relative mt-2 flex items-end justify-between gap-2">
                     <div>
-                      <p className="font-headline text-lg font-bold text-[#1B1C1A] dark:text-[#E3E2DF]">
-                        {loading && !data
-                          ? "..."
-                          : formatCurrency(data?.investmentsSummary.totalBalance)}
+                      <p className="font-headline text-2xl font-bold text-[#1B1C1A] dark:text-[#F4F5F8]">
+                        {loading && !data ? "..." : formatCurrency(totalObligations)}
                       </p>
-                      <p className="text-[11px] text-[#0E7C5B] dark:text-[#6EE7B7] font-medium">
-                        +{formatCurrency(data?.investmentsSummary.monthlyDeposit)}/mês
+                      <p className="mt-0.5 text-[11px] text-[#7F7572] dark:text-[#8E95A8]">
+                        {data?.obligations.length ?? 0} lançamento(s)
                       </p>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFEEEA] dark:bg-[#292A28]">
-                      <div
-                        className="h-full bg-[#0E7C5B]"
-                        style={{
-                          width:
-                            (data?.investmentsSummary.assetsCount ?? 0) > 0 ? "65%" : "0%",
-                        }}
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
+                    <span className="rounded-full bg-[#FB7185]/90 px-2.5 py-0.5 text-[11px] font-bold text-[#0A0D16]">
+                      {data?.pendingCount ?? 0} pend.
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Row 2: Colorful Charts (Fluxo Mensal + Divisão de Gastos) */}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <RevenueFlowChart
+                data={data?.monthlyFlow ?? []}
+                loading={loading && !data}
+              />
+              <ExpenseSplitChart
+                obligations={data?.obligations ?? []}
+                monthLabel={formatReferenceMonth(month)}
+              />
             </div>
           </div>
-        </div>
 
-        {/* Planejamento & Metas Summary Row */}
-        {(goalsWidget || planningWidget) && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Link href="/metas" className="group">
-              <Card className="h-full transition-colors group-hover:border-[#0E7C5B]/50">
-                <CardContent className="p-4 sm:p-5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="h-7 w-7 rounded-full bg-[#E3F5EE] text-[#0E7C5B] flex items-center justify-center">
-                        <Target className="h-3.5 w-3.5" />
-                      </div>
-                      <span className="text-xs font-semibold text-[#1B1C1A] dark:text-[#E3E2DF]">
-                        Metas & Objetivos ({goalsWidget?.activeCount ?? 0} ativa(s))
-                      </span>
-                    </div>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#7F7572] group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                  {goalsWidget?.topGoal ? (
-                    <>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="truncate font-medium">
-                          Prioridade: {goalsWidget.topGoal.name}
-                        </span>
-                        <span className="font-bold text-[#0E7C5B]">
-                          {goalsWidget.topGoal.completionPercent}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFEEEA] dark:bg-[#292A28]">
-                        <div
-                          className="h-full bg-[#0E7C5B]"
-                          style={{ width: `${goalsWidget.topGoal.completionPercent}%` }}
-                        />
-                      </div>
-                      <p className="text-[11px] text-[#7F7572]">
-                        Aportes planejados: {formatCurrency(goalsWidget.totalPlannedMonthly)}/mês
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-xs text-[#7F7572]">
-                      Nenhuma meta ativa ainda. Clique para criar seu primeiro objetivo.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            </Link>
-
-            <Link href="/planejamento" className="group">
-              <Card className="h-full transition-colors group-hover:border-[#0E7C5B]/50">
-                <CardContent className="p-4 sm:p-5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="h-7 w-7 rounded-full bg-[#FFEDE8] text-[#AC3400] flex items-center justify-center">
-                        <CalendarRange className="h-3.5 w-3.5" />
-                      </div>
-                      <span className="text-xs font-semibold text-[#1B1C1A] dark:text-[#E3E2DF]">
-                        Previsão Financeira ({planningWidget?.nextMonthLabel || "Próx. mês"})
-                      </span>
-                    </div>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#7F7572] group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <p className="font-headline text-lg font-bold text-[#1B1C1A] dark:text-[#E3E2DF]">
-                      {formatCurrency(planningWidget?.nextMonthBalance ?? 0)}
-                    </p>
-                    {(planningWidget?.negativeRiskCount ?? 0) > 0 && (
-                      <Badge variant="destructive">
-                        {planningWidget?.negativeRiskCount} mês(es) em risco
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="truncate text-[11px] text-[#7F7572]">
-                    {planningWidget?.topOpportunity ??
-                      "Veja projeções, calendário futuro e simule cenários."}
-                  </p>
-                </CardContent>
-              </Card>
-            </Link>
+          {/* Right 4 Cols: Wallet Stacked Cards + Upcoming + IA */}
+          <div className="xl:col-span-4">
+            <DashboardWalletPanel
+              loading={loading && !data}
+              monthLabel={formatReferenceMonth(month)}
+              freeBalance={freeBalance}
+              totalObligations={totalObligations}
+              paidBillsPct={paidBillsPct}
+              debtsSummary={
+                data?.debtsSummary ?? {
+                  activeCount: 0,
+                  remainingAmount: 0,
+                  paidPercent: 0,
+                }
+              }
+              investmentsSummary={
+                data?.investmentsSummary ?? {
+                  totalBalance: 0,
+                  monthlyDeposit: 0,
+                  assetsCount: 0,
+                }
+              }
+              goalsWidget={goalsWidget}
+              planningWidget={planningWidget}
+              obligations={data?.obligations ?? []}
+            />
           </div>
-        )}
+        </div>
 
         {/* Bottom Full-Width Card: Contas e Parcelas */}
         <Card>
@@ -763,19 +642,19 @@ export default function DashboardPage() {
             </div>
 
             {loading && !data ? (
-              <div className="flex items-center justify-center py-12 text-sm text-[#4E4543]">
+              <div className="flex items-center justify-center py-12 text-sm text-[#4E4543] dark:text-[#8E95A8]">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Carregando lançamentos...
               </div>
             ) : filteredObligations.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#D1C4C1] bg-[#FAF9F5] p-8 text-center text-sm text-[#4E4543]">
+              <div className="rounded-2xl border border-dashed border-[#D1C4C1] bg-[#FAF9F5] p-8 text-center text-sm text-[#4E4543] dark:border-white/[0.1] dark:bg-[#0D101B] dark:text-[#8E95A8]">
                 Nenhum lançamento encontrado neste filtro. Cadastre suas contas na aba{" "}
-                <Link href="/contas" className="font-semibold text-[#0E7C5B] underline">
+                <Link href="/contas" className="font-semibold text-[#0E7C5B] dark:text-[#6EE7B7] underline">
                   Contas & Salário
                 </Link>
                 .
               </div>
             ) : (
-              <div className="divide-y divide-[#D1C4C1]/50">
+              <div className="divide-y divide-[#D1C4C1]/50 dark:divide-white/[0.06]">
                 {filteredObligations.map((item) => {
                   const isBusy = togglingId === item.id;
                   return (
@@ -788,10 +667,10 @@ export default function DashboardPage() {
                           className={cn(
                             "h-10 w-10 rounded-full flex items-center justify-center shrink-0",
                             item.kind === "DEBT_INSTALLMENT"
-                              ? "bg-[#FFEDE8] text-[#AC3400]"
+                              ? "bg-[#FFEDE8] text-[#AC3400] dark:bg-[#FB7185]/20 dark:text-[#FB7185]"
                               : item.kind === "EXPENSE"
-                              ? "bg-[#FFF4E5] text-[#B45309] dark:bg-[#2F2414] dark:text-[#FBBF24]"
-                              : "bg-[#EFEEEA] text-[#4E4543]"
+                              ? "bg-[#FFF4E5] text-[#B45309] dark:bg-[#FB923C]/20 dark:text-[#FB923C]"
+                              : "bg-[#EFEEEA] text-[#4E4543] dark:bg-[#6366F1]/20 dark:text-[#818CF8]"
                           )}
                         >
                           {item.kind === "DEBT_INSTALLMENT" ? (
@@ -807,10 +686,10 @@ export default function DashboardPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <p
                               className={cn(
-                                "truncate text-sm font-semibold text-[#1B1C1A] dark:text-[#E3E2DF]",
+                                "truncate text-sm font-semibold text-[#1B1C1A] dark:text-[#F4F5F8]",
                                 item.isPaid &&
                                   item.kind !== "EXPENSE" &&
-                                  "line-through text-[#7F7572] dark:text-[#9A8E8B]"
+                                  "line-through text-[#7F7572] dark:text-[#8E95A8]"
                               )}
                             >
                               {item.title}
@@ -818,14 +697,14 @@ export default function DashboardPage() {
                             {item.kind === "EXPENSE" ? (
                               <Badge variant="outline">Gasto</Badge>
                             ) : item.isPaid ? (
-                              <Badge variant="default">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#9FE870] px-2.5 py-0.5 text-[11px] font-bold text-[#0A0D16]">
                                 <CheckCircle2 className="h-3 w-3" /> Pago
-                              </Badge>
+                              </span>
                             ) : (
                               <Badge variant="secondary">A vencer</Badge>
                             )}
                           </div>
-                          <p className="text-xs text-[#7F7572] dark:text-[#9A8E8B]">
+                          <p className="text-xs text-[#7F7572] dark:text-[#8E95A8]">
                             {item.kind === "EXPENSE" ? "Gasto em" : "Vence"}{" "}
                             {formatDateBR(item.dueDate)} • {item.subtitle}
                           </p>

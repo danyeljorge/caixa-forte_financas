@@ -12,7 +12,7 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = React.createContext<ThemeContextValue>({
-  theme: "light",
+  theme: "dark",
   toggleTheme: () => {},
 });
 
@@ -21,7 +21,7 @@ export function useTheme() {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = React.useState<Theme>("light");
+  const [theme, setTheme] = React.useState<Theme>("dark");
 
   React.useEffect(() => {
     if (
@@ -37,7 +37,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     }
 
     const saved = window.localStorage.getItem("caixa-forte-theme");
-    const initial: Theme = saved === "dark" ? "dark" : "light";
+    const initial: Theme = saved === "light" ? "light" : "dark";
     setTheme(initial);
     document.documentElement.classList.toggle("dark", initial === "dark");
   }, []);
