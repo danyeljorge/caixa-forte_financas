@@ -9,18 +9,10 @@ import { BANK_PRESETS, CARD_BRANDS, getBankPreset } from "@/lib/card-brands";
 import { BankLogo } from "@/components/cards/bank-badge";
 import type { CreditCardItem } from "@/components/cards/credit-card-visual";
 
-interface UnlinkedBill {
-  id: string;
-  title: string;
-  amount: number;
-  dueDay: number;
-}
-
 interface CardFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingCard: CreditCardItem | null;
-  unlinkedBills?: UnlinkedBill[];
   onSaved: () => void;
 }
 
@@ -28,7 +20,6 @@ export function CardFormDialog({
   open,
   onOpenChange,
   editingCard,
-  unlinkedBills = [],
   onSaved,
 }: CardFormDialogProps) {
   const [name, setName] = React.useState("");
@@ -362,27 +353,6 @@ export function CardFormDialog({
                   onChange={(e) => setInitialExcessCredit(e.target.value)}
                 />
               </div>
-            </div>
-          )}
-
-          {!editingCard && unlinkedBills.length > 0 && (
-            <div>
-              <Label htmlFor="card-link-bill">
-                Vincular conta a pagar existente (opcional — evita duplicidade)
-              </Label>
-              <select
-                id="card-link-bill"
-                value={linkExistingBillId}
-                onChange={(e) => setLinkExistingBillId(e.target.value)}
-                className="flex h-10 w-full rounded-xl border border-[#D1C4C1] dark:border-white/15 bg-white dark:bg-[#0F1219] px-3 py-2 text-sm mt-1"
-              >
-                <option value="">Não vincular (criar nova fatura automática)</option>
-                {unlinkedBills.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.title} — R$ {b.amount.toFixed(2)} (dia {b.dueDay})
-                  </option>
-                ))}
-              </select>
             </div>
           )}
 

@@ -15,6 +15,7 @@ import {
   Handshake,
   TrendingUp,
   Receipt,
+  CreditCard,
   Plus,
   Wallet,
   Pencil,
@@ -471,6 +472,13 @@ export default function DashboardPage() {
                   >
                     <Receipt className="h-3.5 w-3.5" />
                     Contas
+                  </Link>
+                  <Link
+                    href="/cartoes"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-4 py-2 text-xs font-semibold text-[#0A0D16] shadow-sm transition-transform hover:scale-[1.02]"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Cartões
                   </Link>
                   <Link
                     href="/consultor"

@@ -7,7 +7,6 @@ import {
   CreditCard as CreditCardIcon,
   CalendarClock,
   Sparkles,
-  Link2,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -41,13 +40,6 @@ interface CardsOverviewResponse {
       status: string;
     } | null;
   };
-  unlinkedCardBills: Array<{
-    id: string;
-    title: string;
-    amount: number;
-    dueDay: number;
-    category: string;
-  }>;
 }
 
 export default function CreditCardsPage() {
@@ -66,8 +58,6 @@ export default function CreditCardsPage() {
   const [paymentInvoiceId, setPaymentInvoiceId] = React.useState<string | null>(null);
 
   const [archiveTarget, setArchiveTarget] = React.useState<CreditCardItem | null>(null);
-  const [migratingBillId, setMigratingBillId] = React.useState<string | null>(null);
-  const [migrateCardId, setMigrateCardId] = React.useState<string>("");
 
   const loadCards = React.useCallback(async () => {
     setLoading(true);
@@ -77,15 +67,12 @@ export default function CreditCardsPage() {
       if (!res.ok) throw new Error("Falha ao carregar cartões.");
       const json: CardsOverviewResponse = await res.json();
       setData(json);
-      if (json.cards.length > 0 && !migrateCardId) {
-        setMigrateCardId(json.cards[0].id);
-      }
     } catch {
       setError("Não foi possível carregar seus cartões de crédito.");
     } finally {
       setLoading(false);
     }
-  }, [migrateCardId]);
+  }, []);
 
   React.useEffect(() => {
     loadCards();
@@ -98,26 +85,8 @@ export default function CreditCardsPage() {
     loadCards();
   }
 
-  async function handleMigrateBill(billId: string) {
-    if (!migrateCardId) return;
-    setMigratingBillId(billId);
-    try {
-      const res = await fetch("/api/credit-cards/migrate-bill", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ billId, cardId: migrateCardId }),
-      });
-      if (res.ok) {
-        await loadCards();
-      }
-    } finally {
-      setMigratingBillId(null);
-    }
-  }
-
   const summary = data?.summary;
   const cards = data?.cards ?? [];
-  const unlinkedBills = data?.unlinkedCardBills ?? [];
 
   return (
     <AppShell>
@@ -219,49 +188,6 @@ export default function CreditCardsPage() {
           </div>
         )}
 
-        {/* Migração controlada de contas manuais existentes */}
-        {unlinkedBills.length > 0 && cards.length > 0 && (
-          <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-4 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
-              <Link2 className="h-4 w-4" />
-              <span>
-                Detectamos {unlinkedBills.length} conta(s) manual(is) que podem representar faturas de cartão
-              </span>
-            </div>
-            <p className="text-xs text-amber-800 dark:text-amber-300">
-              Vincule-as a um cartão cadastrado para evitar duplicidade nas contas a pagar.
-            </p>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <select
-                value={migrateCardId}
-                onChange={(e) => setMigrateCardId(e.target.value)}
-                className="h-8 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-white dark:bg-[#0F1219] px-2.5 text-xs"
-              >
-                {cards.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    Vincular ao cartão: {c.name}
-                  </option>
-                ))}
-              </select>
-              {unlinkedBills.map((b) => (
-                <Button
-                  key={b.id}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={migratingBillId === b.id}
-                  onClick={() => handleMigrateBill(b.id)}
-                  className="h-8 text-xs rounded-xl"
-                >
-                  {migratingBillId === b.id
-                    ? "Vinculando..."
-                    : `Vincular "${b.title}" (${formatCurrency(b.amount)})`}
-                </Button>
-              ))}
-            </div>
-          </div>
-        )}
-
         {/* Lista de Cartões */}
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -327,7 +253,6 @@ export default function CreditCardsPage() {
         open={cardFormOpen}
         onOpenChange={setCardFormOpen}
         editingCard={editingCard}
-        unlinkedBills={unlinkedBills}
         onSaved={loadCards}
       />
 

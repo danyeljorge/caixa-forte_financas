@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/session";
 import {
   createCreditCard,
@@ -26,23 +25,6 @@ const createCardSchema = z.object({
   linkExistingBillId: z.string().nullable().optional(),
 });
 
-const CARD_KEYWORDS = [
-  "cartão",
-  "cartao",
-  "fatura",
-  "nubank",
-  "picpay",
-  "itau",
-  "itaú",
-  "santander",
-  "bradesco",
-  "next",
-  "pagbank",
-  "caixa",
-  "crédito",
-  "credito",
-];
-
 export async function GET() {
   try {
     const userId = await requireUserId();
@@ -50,35 +32,10 @@ export async function GET() {
       return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
     }
 
-    const [overview, candidateBills] = await Promise.all([
-      getCreditCardsOverview(userId),
-      prisma.monthlyBill.findMany({
-        where: {
-          userId,
-          isCardInvoiceBill: false,
-          creditCardId: null,
-        },
-        orderBy: { title: "asc" },
-      }),
-    ]);
-
-    const unlinkedCardBills = candidateBills
-      .filter((b) => {
-        const text = `${b.title} ${b.category}`.toLowerCase();
-        return CARD_KEYWORDS.some((kw) => text.includes(kw));
-      })
-      .map((b) => ({
-        id: b.id,
-        title: b.title,
-        amount: Number(b.amount),
-        dueDay: b.dueDay,
-        category: b.category,
-        isRecurring: b.isRecurring,
-      }));
+    const overview = await getCreditCardsOverview(userId);
 
     return NextResponse.json({
       ...overview,
-      unlinkedCardBills,
     });
   } catch (error) {
     console.error("Erro em GET /api/credit-cards:", error);
