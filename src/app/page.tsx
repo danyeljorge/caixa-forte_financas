@@ -15,7 +15,6 @@ import {
   Handshake,
   TrendingUp,
   Receipt,
-  CreditCard,
   Plus,
   Wallet,
   Pencil,
@@ -103,6 +102,12 @@ export default function DashboardPage() {
     negativeRiskCount: number;
     topOpportunity: string | null;
   } | null>(null);
+  const [creditCardsSummary, setCreditCardsSummary] = React.useState({
+    count: 0,
+    totalLimit: 0,
+    totalAvailable: 0,
+    totalOpenInvoices: 0,
+  });
   const [tgLoading, setTgLoading] = React.useState(false);
   const [tgFeedback, setTgFeedback] = React.useState<{
     type: "ok" | "err";
@@ -153,8 +158,9 @@ export default function DashboardPage() {
     Promise.all([
       fetch("/api/goals").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/planning/projection?months=3").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/credit-cards").then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([gJson, pJson]) => {
+      .then(([gJson, pJson, cardsJson]) => {
         if (!active) return;
         if (gJson?.summary) {
           const activeGoals = (gJson.goals ?? []).filter(
@@ -180,6 +186,14 @@ export default function DashboardPage() {
             nextMonthLabel: nextMonth?.month ?? "",
             negativeRiskCount: pJson.base.summary?.negativeRiskMonthsCount ?? 0,
             topOpportunity: pJson.base.opportunities?.[0]?.title ?? null,
+          });
+        }
+        if (cardsJson?.summary) {
+          setCreditCardsSummary({
+            count: cardsJson.cards?.length ?? 0,
+            totalLimit: cardsJson.summary.totalLimit ?? 0,
+            totalAvailable: cardsJson.summary.totalAvailable ?? 0,
+            totalOpenInvoices: cardsJson.summary.totalOpenInvoices ?? 0,
           });
         }
       })
@@ -474,13 +488,6 @@ export default function DashboardPage() {
                     Contas
                   </Link>
                   <Link
-                    href="/cartoes"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-4 py-2 text-xs font-semibold text-[#0A0D16] shadow-sm transition-transform hover:scale-[1.02]"
-                  >
-                    <CreditCard className="h-3.5 w-3.5" />
-                    Cartões
-                  </Link>
-                  <Link
                     href="/consultor"
                     className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0A0D16] shadow-sm transition-transform hover:scale-105"
                     title="Consultar IA"
@@ -582,6 +589,7 @@ export default function DashboardPage() {
                   assetsCount: 0,
                 }
               }
+              creditCardsSummary={creditCardsSummary}
               goalsWidget={goalsWidget}
               planningWidget={planningWidget}
               obligations={data?.obligations ?? []}

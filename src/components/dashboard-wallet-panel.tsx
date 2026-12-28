@@ -33,6 +33,12 @@ interface WalletPanelProps {
     monthlyDeposit: number;
     assetsCount: number;
   };
+  creditCardsSummary: {
+    count: number;
+    totalLimit: number;
+    totalAvailable: number;
+    totalOpenInvoices: number;
+  };
   goalsWidget: {
     activeCount: number;
     totalPlannedMonthly: number;
@@ -66,12 +72,13 @@ export function DashboardWalletPanel({
   paidBillsPct,
   debtsSummary,
   investmentsSummary,
+  creditCardsSummary,
   goalsWidget,
   planningWidget,
   obligations,
 }: WalletPanelProps) {
   const [focusedCard, setFocusedCard] = React.useState<
-    "investments" | "goals" | "debts"
+    "investments" | "goals" | "debts" | "creditCards"
   >("investments");
 
   const upcomingItems = React.useMemo(() => {
@@ -102,6 +109,22 @@ export function DashboardWalletPanel({
 
       {/* Stacked Colorful Cards */}
       <div className="relative pt-1">
+        {/* Card 0: Crédito */}
+        <button
+          type="button"
+          onClick={() => setFocusedCard("creditCards")}
+          className={cn(
+            "relative z-0 flex w-full items-center justify-between rounded-2xl bg-gradient-to-r from-[#06B6D4] to-[#2563EB] px-4 py-3 text-left text-white shadow-md transition-transform duration-200 hover:-translate-y-0.5",
+            focusedCard === "creditCards" && "ring-2 ring-white/80"
+          )}
+        >
+          <div className="flex items-center gap-2">
+            <Receipt className="h-4 w-4" />
+            <span className="text-xs font-bold">Cartões de Crédito</span>
+          </div>
+          <span className="font-mono text-xs font-bold">{creditCardsSummary.count} cadastrado(s)</span>
+        </button>
+
         {/* Card 1 (Back - Coral/Orange): Acordos */}
         <button
           type="button"
@@ -227,6 +250,29 @@ export function DashboardWalletPanel({
                   href="/dividas"
                   className="inline-flex items-center gap-1 font-semibold text-white hover:underline"
                 >
+                  Abrir <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {focusedCard === "creditCards" && (
+            <div className="relative space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/90">
+                  <Receipt className="h-3.5 w-3.5" /> Cartões de Crédito
+                </span>
+                <span className="font-mono text-xs text-white/80">
+                  {creditCardsSummary.count} cartão(ões)
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><p className="text-[11px] text-white/70">Limite disponível</p><p className="font-headline text-xl font-bold">{formatCurrency(creditCardsSummary.totalAvailable)}</p></div>
+                <div><p className="text-[11px] text-white/70">Fatura em aberto</p><p className="font-headline text-xl font-bold">{formatCurrency(creditCardsSummary.totalOpenInvoices)}</p></div>
+              </div>
+              <div className="flex items-center justify-between border-t border-white/15 pt-2.5 text-xs">
+                <span className="text-white/80">Limite total: {formatCurrency(creditCardsSummary.totalLimit)}</span>
+                <Link href="/cartoes" className="inline-flex items-center gap-1 font-semibold text-white hover:underline">
                   Abrir <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
