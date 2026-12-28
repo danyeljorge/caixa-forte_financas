@@ -93,6 +93,7 @@ export function DashboardWalletPanel({
     debts: "bg-gradient-to-br from-[#FF9A6C] to-[#F472B6] text-[#0A0D16] shadow-[0_12px_30px_rgba(244,114,182,0.3)]",
     creditCards: "bg-gradient-to-br from-[#06B6D4] to-[#2563EB] shadow-[0_12px_30px_rgba(37,99,235,0.35)]",
   }[focusedCard];
+  const isCardInStack = (card: typeof focusedCard) => focusedCard !== card;
 
   return (
     <div className="flex flex-col gap-5 rounded-3xl border border-[#D1C4C1]/60 bg-white p-5 shadow-sm dark:border-white/[0.08] dark:bg-[#131724] dark:shadow-[0_8px_30px_rgba(0,0,0,0.28)] sm:p-6">
@@ -116,8 +117,22 @@ export function DashboardWalletPanel({
 
       {/* Stacked Colorful Cards */}
       <div className="relative pt-1">
+        {isCardInStack("investments") && (
+          <button
+            type="button"
+            onClick={() => setFocusedCard("investments")}
+            className="relative z-0 flex w-full items-center justify-between rounded-2xl bg-gradient-to-r from-[#6366F1] to-[#A855F7] px-4 py-3 text-left text-white shadow-md transition-transform duration-200 hover:-translate-y-0.5"
+          >
+            <div className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              <span className="text-xs font-bold">Investimentos</span>
+            </div>
+            <span className="font-mono text-xs font-bold">{investmentsSummary.assetsCount} ativo(s)</span>
+          </button>
+        )}
+
         {/* Card 0: Crédito */}
-        <button
+        {isCardInStack("creditCards") && <button
           type="button"
           onClick={() => setFocusedCard("creditCards")}
           className={cn(
@@ -130,10 +145,10 @@ export function DashboardWalletPanel({
             <span className="text-xs font-bold">Cartões de Crédito</span>
           </div>
           <span className="font-mono text-xs font-bold">{creditCardsSummary.count} cadastrado(s)</span>
-        </button>
+        </button>}
 
         {/* Card 1 (Back - Coral/Orange): Acordos */}
-        <button
+        {isCardInStack("debts") && <button
           type="button"
           onClick={() => setFocusedCard("debts")}
           className={cn(
@@ -148,10 +163,10 @@ export function DashboardWalletPanel({
           <span className="font-mono text-xs font-bold">
             {debtsSummary.activeCount} ativa(s)
           </span>
-        </button>
+        </button>}
 
         {/* Card 2 (Middle - Mint/Lime): Metas */}
-        <button
+        {isCardInStack("goals") && <button
           type="button"
           onClick={() => setFocusedCard("goals")}
           className={cn(
@@ -166,7 +181,7 @@ export function DashboardWalletPanel({
           <span className="font-mono text-xs font-bold">
             {goalsWidget?.activeCount ?? 0} ativa(s)
           </span>
-        </button>
+        </button>}
 
         {/* Card 3 (Front - Vibrant Violet/Indigo Glass Card) */}
         <div
