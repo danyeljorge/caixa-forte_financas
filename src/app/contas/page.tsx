@@ -56,6 +56,8 @@ interface BillItem {
   category: string;
   isRecurring: boolean;
   referenceMonth: string | null;
+  recurrenceCount: number | null;
+  recurrenceNumber: number | null;
   payment: {
     id: string;
     isPaid: boolean;
@@ -117,6 +119,7 @@ export default function ContasPage() {
   const [billDay, setBillDay] = React.useState("10");
   const [billCategory, setBillCategory] = React.useState("Moradia");
   const [billRecurring, setBillRecurring] = React.useState(true);
+  const [billRecurrenceCount, setBillRecurrenceCount] = React.useState("");
   const [billReferenceMonth, setBillReferenceMonth] = React.useState(month);
   const [savingBill, setSavingBill] = React.useState(false);
 
@@ -242,6 +245,7 @@ export default function ContasPage() {
     setBillDay("10");
     setBillCategory("Moradia");
     setBillRecurring(true);
+    setBillRecurrenceCount("");
     setBillReferenceMonth(month);
     setBillModalOpen(true);
   }
@@ -253,6 +257,7 @@ export default function ContasPage() {
     setBillDay(String(item.dueDay));
     setBillCategory(item.category);
     setBillRecurring(item.isRecurring);
+    setBillRecurrenceCount("");
     setBillReferenceMonth(item.referenceMonth || month);
     setBillModalOpen(true);
   }
@@ -261,13 +266,17 @@ export default function ContasPage() {
     e.preventDefault();
     setSavingBill(true);
     try {
-      const targetMonth = billRecurring ? null : billReferenceMonth;
+      const recurrenceCount = billRecurring && billRecurrenceCount
+        ? parseInt(billRecurrenceCount, 10)
+        : null;
+      const targetMonth = billRecurring && !recurrenceCount ? null : billReferenceMonth;
       const payload = {
         title: billTitle,
         amount: parseFloat(billAmount),
         dueDay: parseInt(billDay, 10),
         category: billCategory,
         isRecurring: billRecurring,
+        recurrenceCount,
         referenceMonth: targetMonth,
       };
 
@@ -818,6 +827,30 @@ export default function ContasPage() {
             />
             Conta fixa/recorrente todo mês
           </label>
+          {billRecurring && !editingBill && (
+            <div className="space-y-1.5">
+              <Label htmlFor="bill-recurrence-count">
+                Quantidade de meses (opcional)
+              </Label>
+              <Input
+                id="bill-recurrence-count"
+                type="number"
+                min="1"
+                max="120"
+                placeholder="Deixe vazio para continuar todo mês"
+                value={billRecurrenceCount}
+                onChange={(e) => setBillRecurrenceCount(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Informe por quantos meses essa conta deve ser lançada. Depois disso, ela termina automaticamente.
+              </p>
+            </div>
+          )}
+          {editingBill && editingBill.recurrenceCount && (
+            <p className="text-xs text-muted-foreground">
+              Parcela {editingBill.recurrenceNumber} de {editingBill.recurrenceCount}. A edição vale para esta ocorrência.
+            </p>
+          )}
           {!billRecurring && (
             <div className="space-y-1.5">
               <Label htmlFor="bill-month">Mês da conta</Label>

@@ -1,0 +1,3 @@
+ALTER TABLE "MonthlyBill"
+  ADD COLUMN IF NOT EXISTS "recurrenceCount" INTEGER,
+  ADD COLUMN IF NOT EXISTS "recurrenceNumber" INTEGER;

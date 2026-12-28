@@ -181,6 +181,8 @@ model MonthlyBill {
   category          String
   isRecurring       Boolean            @default(true)
   referenceMonth    String?
+  recurrenceCount   Int?
+  recurrenceNumber  Int?
   paymentMethod     PaymentMethod      @default(PIX)
   creditCardId      String?
   creditCard        CreditCard?        @relation(fields: [creditCardId], references: [id], onDelete: SetNull)

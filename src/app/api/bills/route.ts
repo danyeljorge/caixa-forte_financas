@@ -11,6 +11,7 @@ const billSchema = z.object({
   dueDay: z.coerce.number().int().min(1).max(31),
   category: z.string().min(1, "Categoria obrigatória").max(60),
   isRecurring: z.boolean().default(true),
+  recurrenceCount: z.coerce.number().int().min(1).max(120).nullable().optional(),
   referenceMonth: z.string().regex(/^\d{4}-\d{2}$/).nullable().optional(),
   paymentMethod: z
     .enum(["CASH", "PIX", "DEBIT", "CREDIT_CARD", "BOLETO", "TRANSFER", "OTHER"])
@@ -58,6 +59,8 @@ export async function GET(req: NextRequest) {
         category: bill.category,
         isRecurring: bill.isRecurring,
         referenceMonth: bill.referenceMonth,
+        recurrenceCount: bill.recurrenceCount,
+        recurrenceNumber: bill.recurrenceNumber,
         paymentMethod: bill.paymentMethod,
         creditCardId: bill.creditCardId,
         creditCard: bill.creditCard,
@@ -91,6 +94,12 @@ export async function GET(req: NextRequest) {
   }
 }
 
+function shiftReferenceMonth(referenceMonth: string, delta: number) {
+  const [year, month] = referenceMonth.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + delta, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const userId = await requireUserId();
@@ -109,29 +118,47 @@ export async function POST(req: NextRequest) {
 
     const targetMonth = parsed.data.referenceMonth || getCurrentReferenceMonth();
 
-    const created = await prisma.monthlyBill.create({
-      data: {
-        userId,
-        title: parsed.data.title,
-        amount: parsed.data.amount,
-        dueDay: parsed.data.dueDay,
-        category: parsed.data.category,
-        isRecurring: parsed.data.isRecurring,
-        referenceMonth: parsed.data.isRecurring ? null : targetMonth,
-        paymentMethod: parsed.data.paymentMethod,
-        creditCardId:
-          parsed.data.paymentMethod === "CREDIT_CARD"
-            ? parsed.data.creditCardId || null
-            : null,
-      },
-    });
+    const finiteRecurrence =
+      parsed.data.isRecurring && parsed.data.recurrenceCount
+        ? parsed.data.recurrenceCount
+        : null;
+    const created = await prisma.$transaction(async (tx) => {
+      const bills = [];
+      const occurrenceCount = finiteRecurrence ?? 1;
 
-    await prisma.billPayment.create({
-      data: {
-        billId: created.id,
-        referenceMonth: targetMonth,
-        isPaid: false,
-      },
+      for (let index = 0; index < occurrenceCount; index += 1) {
+        const occurrenceMonth = finiteRecurrence
+          ? shiftReferenceMonth(targetMonth, index)
+          : targetMonth;
+        const bill = await tx.monthlyBill.create({
+          data: {
+            userId,
+            title: parsed.data.title,
+            amount: parsed.data.amount,
+            dueDay: parsed.data.dueDay,
+            category: parsed.data.category,
+            isRecurring: finiteRecurrence ? false : parsed.data.isRecurring,
+            referenceMonth: finiteRecurrence || !parsed.data.isRecurring ? occurrenceMonth : null,
+            recurrenceCount: finiteRecurrence,
+            recurrenceNumber: finiteRecurrence ? index + 1 : null,
+            paymentMethod: parsed.data.paymentMethod,
+            creditCardId:
+              parsed.data.paymentMethod === "CREDIT_CARD"
+                ? parsed.data.creditCardId || null
+                : null,
+          },
+        });
+        await tx.billPayment.create({
+          data: {
+            billId: bill.id,
+            referenceMonth: occurrenceMonth,
+            isPaid: false,
+          },
+        });
+        bills.push(bill);
+      }
+
+      return bills[0];
     });
 
     invalidateEnsuredMonth(userId);
