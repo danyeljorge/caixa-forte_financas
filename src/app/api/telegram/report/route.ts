@@ -102,6 +102,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (dashboard.creditCardsSummary && dashboard.creditCardsSummary.activeCount > 0) {
+      const cc = dashboard.creditCardsSummary;
+      lines.push(
+        "",
+        `*Cartões de Crédito (${cc.activeCount})*`,
+        `• Faturas em aberto: ${formatBRL(cc.totalOpenInvoices)}`,
+        `• Limite disponível: ${formatBRL(cc.totalAvailable)} (${cc.utilizationPercent}% utilizado)`
+      );
+      if (cc.nextDueInvoice) {
+        const tag = cc.nextDueInvoice.status === "OVERDUE" ? " ⚠️ VENCIDA" : "";
+        lines.push(
+          `• Próximo vencimento: ${cc.nextDueInvoice.cardName} — ${formatBRL(cc.nextDueInvoice.remainingBalance)}${tag}`
+        );
+      }
+    }
+
     if (dashboard.investmentsSummary.assetsCount > 0) {
       lines.push(
         "",

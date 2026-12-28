@@ -68,6 +68,47 @@ enum EventFrequency {
   MONTHLY
 }
 
+enum PaymentMethod {
+  CASH
+  PIX
+  DEBIT
+  CREDIT_CARD
+  BOLETO
+  TRANSFER
+  OTHER
+}
+
+enum CreditCardInvoiceStatus {
+  OPEN
+  CLOSED
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum CreditCardTransactionType {
+  PURCHASE
+  PAYMENT
+  REFUND
+  PARTIAL_REFUND
+  CANCELLATION
+  ADJUSTMENT
+  INTEREST
+  FINE
+  FEE
+  IOF
+  ANNUAL_FEE
+  EXCESS_CREDIT_APPLIED
+  PAYMENT_REVERSAL
+  INITIAL_BALANCE
+}
+
+enum CreditCardTransactionDirection {
+  DEBIT
+  CREDIT
+}
+
 model User {
   id                    String        @id @default(cuid())
   name                  String
@@ -89,6 +130,11 @@ model User {
   planningSettings      FinancialPlanningSettings?
   scenarios             FinancialScenario[]
   advisorMessages       AdvisorMessage[]
+  creditCards           CreditCard[]
+  creditCardInvoices    CreditCardInvoice[]
+  creditCardTransactions CreditCardTransaction[]
+  creditCardInstallments CreditCardInstallment[]
+  creditCardPaymentAllocations CreditCardPaymentAllocation[]
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 }
@@ -126,32 +172,39 @@ model Income {
 }
 
 model MonthlyBill {
-  id             String        @id @default(cuid())
-  userId         String
-  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title          String
-  amount         Decimal       @db.Decimal(10, 2)
-  dueDay         Int
-  category       String
-  isRecurring    Boolean       @default(true)
-  referenceMonth String?
-  payments       BillPayment[]
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  id                String             @id @default(cuid())
+  userId            String
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title             String
+  amount            Decimal            @db.Decimal(10, 2)
+  dueDay            Int
+  category          String
+  isRecurring       Boolean            @default(true)
+  referenceMonth    String?
+  paymentMethod     PaymentMethod      @default(PIX)
+  creditCardId      String?
+  creditCard        CreditCard?        @relation(fields: [creditCardId], references: [id], onDelete: SetNull)
+  isCardInvoiceBill Boolean            @default(false)
+  cardInvoice       CreditCardInvoice?
+  payments          BillPayment[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 
   @@index([userId])
+  @@index([creditCardId])
 }
 
 model BillPayment {
-  id             String      @id @default(cuid())
-  billId         String
-  bill           MonthlyBill @relation(fields: [billId], references: [id], onDelete: Cascade)
-  referenceMonth String
-  isPaid         Boolean     @default(false)
-  paidAt         DateTime?
-  paidAmount     Decimal?    @db.Decimal(10, 2)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  id                        String      @id @default(cuid())
+  billId                    String
+  bill                      MonthlyBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  referenceMonth            String
+  isPaid                    Boolean     @default(false)
+  paidAt                    DateTime?
+  paidAmount                Decimal?    @db.Decimal(10, 2)
+  paidWithCardTransactionId String?
+  createdAt                 DateTime    @default(now())
+  updatedAt                 DateTime    @updatedAt
 
   @@unique([billId, referenceMonth])
   @@index([referenceMonth])
@@ -337,4 +390,136 @@ model FinancialScenarioEvent {
   updatedAt       DateTime          @updatedAt
 
   @@index([scenarioId])
+}
+
+
+model CreditCard {
+  id                  String                  @id @default(cuid())
+  userId              String
+  user                User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                String
+  bankCode            String                  @default("other")
+  institution         String
+  brand               String?
+  totalLimit          Decimal                 @db.Decimal(12, 2)
+  initialUsedLimit    Decimal                 @default(0) @db.Decimal(12, 2)
+  closingDay          Int
+  dueDay              Int
+  color               String                  @default("#820AD1")
+  excessCreditAsLimit Boolean                 @default(true)
+  excessCreditBalance Decimal                 @default(0) @db.Decimal(12, 2)
+  isActive            Boolean                 @default(true)
+  isArchived          Boolean                 @default(false)
+  notes               String?
+  invoices            CreditCardInvoice[]
+  transactions        CreditCardTransaction[]
+  installments        CreditCardInstallment[]
+  recurringBills      MonthlyBill[]
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+
+  @@index([userId, isArchived])
+}
+
+model CreditCardInvoice {
+  id                  String                        @id @default(cuid())
+  cardId              String
+  card                CreditCard                    @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  userId              String
+  user                User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  referenceMonth      String
+  cycleStartDate      DateTime
+  closingDate         DateTime
+  dueDate             DateTime
+  purchasesTotal      Decimal                       @default(0) @db.Decimal(12, 2)
+  installmentsTotal   Decimal                       @default(0) @db.Decimal(12, 2)
+  feesTotal           Decimal                       @default(0) @db.Decimal(12, 2)
+  refundsTotal        Decimal                       @default(0) @db.Decimal(12, 2)
+  creditsAppliedTotal Decimal                       @default(0) @db.Decimal(12, 2)
+  paymentsTotal       Decimal                       @default(0) @db.Decimal(12, 2)
+  remainingBalance    Decimal                       @default(0) @db.Decimal(12, 2)
+  status              CreditCardInvoiceStatus       @default(OPEN)
+  linkedBillId        String?                       @unique
+  linkedBill          MonthlyBill?                  @relation(fields: [linkedBillId], references: [id], onDelete: SetNull)
+  transactions        CreditCardTransaction[]
+  installments        CreditCardInstallment[]
+  paymentAllocations  CreditCardPaymentAllocation[]
+  createdAt           DateTime                      @default(now())
+  updatedAt           DateTime                      @updatedAt
+
+  @@unique([cardId, referenceMonth])
+  @@index([userId, referenceMonth])
+  @@index([userId, status])
+}
+
+model CreditCardTransaction {
+  id                  String                         @id @default(cuid())
+  cardId              String
+  card                CreditCard                     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  userId              String
+  user                User                           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoiceId           String?
+  invoice             CreditCardInvoice?             @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  type                CreditCardTransactionType
+  direction           CreditCardTransactionDirection
+  description         String
+  category            String                         @default("Outros")
+  amount              Decimal                        @db.Decimal(12, 2)
+  occurredAt          DateTime                       @default(now())
+  isInstallment       Boolean                        @default(false)
+  installmentsCount   Int                            @default(1)
+  notes               String?
+  idempotencyKey      String?
+  parentTransactionId String?
+  isReversed          Boolean                        @default(false)
+  sourceBillId        String?
+  installments        CreditCardInstallment[]
+  allocations         CreditCardPaymentAllocation[]
+  createdAt           DateTime                       @default(now())
+  updatedAt           DateTime                       @updatedAt
+
+  @@unique([userId, idempotencyKey])
+  @@index([cardId, occurredAt])
+  @@index([userId, invoiceId])
+}
+
+model CreditCardInstallment {
+  id                String                @id @default(cuid())
+  transactionId     String
+  transaction       CreditCardTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  cardId            String
+  card              CreditCard            @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  userId            String
+  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoiceId         String
+  invoice           CreditCardInvoice     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  installmentNumber Int
+  totalInstallments Int
+  referenceMonth    String
+  amount            Decimal               @db.Decimal(12, 2)
+  paidAmount        Decimal               @default(0) @db.Decimal(12, 2)
+  isPaid            Boolean               @default(false)
+  paidAt            DateTime?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  @@index([cardId, referenceMonth])
+  @@index([invoiceId])
+  @@index([transactionId])
+}
+
+model CreditCardPaymentAllocation {
+  id                   String                @id @default(cuid())
+  paymentTransactionId String
+  paymentTransaction   CreditCardTransaction @relation(fields: [paymentTransactionId], references: [id], onDelete: Cascade)
+  invoiceId            String?
+  invoice              CreditCardInvoice?    @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  userId               String
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  allocatedAmount      Decimal               @db.Decimal(12, 2)
+  excessCreditAmount   Decimal               @default(0) @db.Decimal(12, 2)
+  createdAt            DateTime              @default(now())
+
+  @@index([paymentTransactionId])
+  @@index([invoiceId])
 }

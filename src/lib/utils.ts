@@ -6,11 +6,14 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatCurrency(value: number | string | null | undefined): string {
-  const num = typeof value === "string" ? parseFloat(value) : Number(value ?? 0);
+  const raw = typeof value === "string" ? parseFloat(value) : Number(value ?? 0);
+  const safe = Number.isFinite(raw) ? raw : 0;
+  // Evita exibir "-R$ 0,00" para valores negativos próximos de zero
+  const normalized = Math.abs(safe) < 0.005 ? 0 : safe;
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",
-  }).format(Number.isFinite(num) ? num : 0);
+  }).format(normalized);
 }
 
 export function formatDateBR(date: Date | string): string {

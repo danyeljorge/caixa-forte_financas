@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getMonthlyDashboardData } from "@/lib/finance";
+import { getCreditCardsOverview } from "@/lib/credit-cards";
 import { getGoalsOverview } from "@/lib/goals";
 import { getPlanningProjection } from "@/lib/planning";
 import { FINANCIAL_ADVISOR_SYSTEM_PROMPT } from "@/lib/advisor-prompt";
@@ -106,7 +107,7 @@ async function buildFinancialContext(userId: string, month: string) {
     }
   );
 
-  const [incomes, bills, expenses, debts, investments] = await Promise.all([
+  const [incomes, bills, expenses, debts, investments, creditCardsOverview, cardPurchases, cardInstallments] = await Promise.all([
     prisma.income.findMany({
       where: {
         userId,
@@ -139,6 +140,35 @@ async function buildFinancialContext(userId: string, month: string) {
     }),
     prisma.investment.findMany({
       where: { userId },
+    }),
+    getCreditCardsOverview(userId).catch(() => null),
+    prisma.creditCardTransaction.findMany({
+      where: { userId, isReversed: false, type: "PURCHASE" },
+      orderBy: { occurredAt: "desc" },
+      take: 40,
+      select: {
+        category: true,
+        amount: true,
+        description: true,
+        isInstallment: true,
+        installmentsCount: true,
+      },
+    }),
+    prisma.creditCardInstallment.findMany({
+      where: {
+        userId,
+        invoice: { status: { notIn: ["PAID", "CANCELLED"] } },
+        transaction: { isReversed: false },
+      },
+      orderBy: { referenceMonth: "asc" },
+      take: 40,
+      select: {
+        referenceMonth: true,
+        installmentNumber: true,
+        totalInstallments: true,
+        amount: true,
+        transaction: { select: { description: true } },
+      },
     }),
   ]);
 
@@ -267,6 +297,57 @@ async function buildFinancialContext(userId: string, month: string) {
             })
           ),
           cenariosSalvosQtd: planningProjection.scenarios.length,
+        }
+      : null,
+    cartoesDeCredito: creditCardsOverview
+      ? {
+          resumo: {
+            ...creditCardsOverview.summary,
+            comprometimentoRendaPercent:
+              dashboard.totalIncome > 0
+                ? Math.round(
+                    (creditCardsOverview.summary.totalOpenInvoices /
+                      dashboard.totalIncome) *
+                      1000
+                  ) / 10
+                : null,
+            nota: "Limite de crédito NÃO é patrimônio nem dinheiro em conta. Faturas já compõem o total de obrigações mensais sem duplicidade.",
+          },
+          cartoes: creditCardsOverview.cards.map((c) => ({
+            nome: c.name,
+            banco: c.institution,
+            limiteTotal: c.metrics.totalLimit,
+            limiteComprometido: c.metrics.committedAmount,
+            limiteDisponivel: c.metrics.availableLimit,
+            percentualUtilizacao: c.metrics.utilizationPercent,
+            faturaAtual: c.metrics.currentInvoiceRemaining,
+            faturasFechadas: c.metrics.closedInvoicesRemaining,
+            faturasFuturas: c.metrics.futureInvoicesRemaining,
+            creditoExcedente: c.metrics.excessCreditBalance,
+            vencimentoDia: c.dueDay,
+            fechamentoDia: c.closingDay,
+          })),
+          proximasFaturas: creditCardsOverview.upcomingInvoices.slice(0, 6),
+          parcelamentosAtivos: cardInstallments.slice(0, 20).map((inst) => ({
+            descricao: inst.transaction.description,
+            parcela: `${inst.installmentNumber}/${inst.totalInstallments}`,
+            mes: inst.referenceMonth,
+            valor: Number(inst.amount),
+          })),
+          comprasRecentesPorCategoria: cardPurchases.reduce<Record<string, number>>(
+            (acc, p) => {
+              acc[p.category] = (acc[p.category] ?? 0) + Number(p.amount);
+              return acc;
+            },
+            {}
+          ),
+          assinaturasNoCartao: bills
+            .filter((b) => b.paymentMethod === "CREDIT_CARD" && b.isRecurring)
+            .map((b) => ({
+              titulo: b.title,
+              valor: Number(b.amount),
+              categoria: b.category,
+            })),
         }
       : null,
   };

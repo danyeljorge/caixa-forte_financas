@@ -29,6 +29,7 @@ export async function getPlanningProjection(
     installments,
     investments,
     scenarios,
+    cardInvoices,
   ] = await Promise.all([
     getMonthlyDashboardData(startMonth, userId),
     getGoalsOverview(userId),
@@ -49,6 +50,18 @@ export async function getPlanningProjection(
       where: { userId },
       include: { events: { orderBy: { startDate: "asc" } } },
       orderBy: { createdAt: "desc" },
+    }),
+    prisma.creditCardInvoice.findMany({
+      where: {
+        userId,
+        status: { notIn: ["PAID", "CANCELLED"] },
+        card: { isArchived: false },
+      },
+      include: {
+        card: { select: { name: true, dueDay: true } },
+        _count: { select: { installments: true } },
+      },
+      orderBy: { referenceMonth: "asc" },
     }),
   ]);
 
@@ -110,15 +123,26 @@ export async function getPlanningProjection(
       isRecurring: i.isRecurring,
       referenceMonth: i.referenceMonth,
     })),
-    bills: bills.map((b) => ({
-      id: b.id,
-      title: b.title,
-      amount: Number(b.amount),
-      dueDay: b.dueDay,
-      category: b.category,
-      isRecurring: b.isRecurring,
-      referenceMonth: b.referenceMonth,
-      isPaidInStartMonth: paidBillIdsStart.has(b.id),
+    bills: bills
+      .filter((b) => !b.isCardInvoiceBill && b.paymentMethod !== "CREDIT_CARD")
+      .map((b) => ({
+        id: b.id,
+        title: b.title,
+        amount: Number(b.amount),
+        dueDay: b.dueDay,
+        category: b.category,
+        isRecurring: b.isRecurring,
+        referenceMonth: b.referenceMonth,
+        isPaidInStartMonth: paidBillIdsStart.has(b.id),
+      })),
+    creditCardInvoices: cardInvoices.map((inv) => ({
+      id: inv.id,
+      cardId: inv.cardId,
+      cardName: inv.card.name,
+      referenceMonth: inv.referenceMonth,
+      dueDay: inv.card.dueDay,
+      remainingBalance: Number(inv.remainingBalance),
+      installmentsCount: inv._count.installments,
     })),
     scheduledExpenses: expenses.map((e) => ({
       id: e.id,

@@ -144,6 +144,16 @@ export interface ScenarioEventInput {
   category?: string | null;
 }
 
+export interface PlanningCardInvoiceInput {
+  id: string;
+  cardId: string;
+  cardName: string;
+  referenceMonth: string;
+  dueDay: number;
+  remainingBalance: number;
+  installmentsCount: number;
+}
+
 export interface ProjectionEngineInput {
   startMonth: string; // YYYY-MM
   monthsCount: number;
@@ -158,6 +168,7 @@ export interface ProjectionEngineInput {
   expenseMultiplier?: number;
   incomes: PlanningIncomeInput[];
   bills: PlanningBillInput[];
+  creditCardInvoices?: PlanningCardInvoiceInput[];
   scheduledExpenses: PlanningExpenseInput[];
   historicalMonthlyVariableAvg?: number;
   debtInstallments: PlanningInstallmentInput[];
@@ -312,6 +323,25 @@ export function runFinancialProjection(
         date: clampDay(ym, bill.dueDay),
         isEstimated: false,
       });
+    }
+
+    // 2b. Faturas de Cartão de Crédito (saldo restante)
+    if (input.creditCardInvoices && input.creditCardInvoices.length > 0) {
+      for (const inv of input.creditCardInvoices) {
+        if (inv.referenceMonth !== ym || inv.remainingBalance <= 0) continue;
+        const amt = round2(inv.remainingBalance * expenseMultiplier);
+        totalBillsAndExpenses += amt;
+        events.push({
+          id: `cc-inv-${inv.id}-${ym}`,
+          kind: "BILL",
+          title: `Fatura ${inv.cardName}`,
+          category: "Cartão de Crédito",
+          amount: -amt,
+          day: inv.dueDay,
+          date: clampDay(ym, inv.dueDay),
+          isEstimated: false,
+        });
+      }
     }
 
     // 3. Scheduled one-off expenses

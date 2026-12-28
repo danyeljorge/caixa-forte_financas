@@ -11,6 +11,10 @@ const updateBillSchema = z.object({
   category: z.string().min(1).max(60).optional(),
   isRecurring: z.boolean().optional(),
   referenceMonth: z.string().regex(/^\d{4}-\d{2}$/).nullable().optional(),
+  paymentMethod: z
+    .enum(["CASH", "PIX", "DEBIT", "CREDIT_CARD", "BOLETO", "TRANSFER", "OTHER"])
+    .optional(),
+  creditCardId: z.string().nullable().optional(),
 });
 
 export async function PATCH(
@@ -26,10 +30,19 @@ export async function PATCH(
     const { id } = await context.params;
     const existing = await prisma.monthlyBill.findFirst({
       where: { id, userId },
-      select: { id: true },
+      select: { id: true, isCardInvoiceBill: true },
     });
     if (!existing) {
       return NextResponse.json({ error: "Conta não encontrada" }, { status: 404 });
+    }
+    if (existing.isCardInvoiceBill) {
+      return NextResponse.json(
+        {
+          error:
+            "Contas geradas por faturas de cartão devem ser alteradas através de compras, pagamentos ou ajustes no módulo de Cartões de Crédito.",
+        },
+        { status: 400 }
+      );
     }
 
     const body = await req.json();
@@ -70,12 +83,26 @@ export async function DELETE(
     }
 
     const { id } = await context.params;
-    const deleted = await prisma.monthlyBill.deleteMany({
+    const existing = await prisma.monthlyBill.findFirst({
       where: { id, userId },
+      select: { id: true, isCardInvoiceBill: true },
     });
-    if (deleted.count === 0) {
+    if (!existing) {
       return NextResponse.json({ error: "Conta não encontrada" }, { status: 404 });
     }
+    if (existing.isCardInvoiceBill) {
+      return NextResponse.json(
+        {
+          error:
+            "Contas vinculadas a faturas de cartão não podem ser excluídas diretamente.",
+        },
+        { status: 400 }
+      );
+    }
+
+    await prisma.monthlyBill.deleteMany({
+      where: { id, userId },
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("Erro em DELETE /api/bills/[id]:", error);

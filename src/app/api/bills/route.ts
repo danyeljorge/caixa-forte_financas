@@ -12,6 +12,10 @@ const billSchema = z.object({
   category: z.string().min(1, "Categoria obrigatória").max(60),
   isRecurring: z.boolean().default(true),
   referenceMonth: z.string().regex(/^\d{4}-\d{2}$/).nullable().optional(),
+  paymentMethod: z
+    .enum(["CASH", "PIX", "DEBIT", "CREDIT_CARD", "BOLETO", "TRANSFER", "OTHER"])
+    .default("PIX"),
+  creditCardId: z.string().nullable().optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -34,6 +38,8 @@ export async function GET(req: NextRequest) {
         OR: [{ isRecurring: true }, { referenceMonth: month }],
       },
       include: {
+        creditCard: { select: { id: true, name: true, bankCode: true, color: true } },
+        cardInvoice: { select: { id: true, cardId: true, remainingBalance: true, paymentsTotal: true, status: true } },
         payments: {
           where: { referenceMonth: month },
           take: 1,
@@ -52,12 +58,26 @@ export async function GET(req: NextRequest) {
         category: bill.category,
         isRecurring: bill.isRecurring,
         referenceMonth: bill.referenceMonth,
+        paymentMethod: bill.paymentMethod,
+        creditCardId: bill.creditCardId,
+        creditCard: bill.creditCard,
+        isCardInvoiceBill: bill.isCardInvoiceBill,
+        cardInvoice: bill.cardInvoice
+          ? {
+              id: bill.cardInvoice.id,
+              cardId: bill.cardInvoice.cardId,
+              remainingBalance: Number(bill.cardInvoice.remainingBalance),
+              paymentsTotal: Number(bill.cardInvoice.paymentsTotal),
+              status: bill.cardInvoice.status,
+            }
+          : null,
         payment: payment
           ? {
               id: payment.id,
               isPaid: payment.isPaid,
               paidAt: payment.paidAt,
               paidAmount: payment.paidAmount ? Number(payment.paidAmount) : null,
+              paidWithCardTransactionId: payment.paidWithCardTransactionId,
               referenceMonth: payment.referenceMonth,
             }
           : null,
@@ -98,6 +118,11 @@ export async function POST(req: NextRequest) {
         category: parsed.data.category,
         isRecurring: parsed.data.isRecurring,
         referenceMonth: parsed.data.isRecurring ? null : targetMonth,
+        paymentMethod: parsed.data.paymentMethod,
+        creditCardId:
+          parsed.data.paymentMethod === "CREDIT_CARD"
+            ? parsed.data.creditCardId || null
+            : null,
       },
     });
 

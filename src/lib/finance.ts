@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getCreditCardsOverview } from "@/lib/credit-cards";
 import {
   buildDueDateForMonth,
   getCurrentDaySP,
@@ -53,10 +54,17 @@ export interface DashboardObligationItem {
   title: string;
   subtitle: string;
   amount: number;
+  paidAmount?: number | null;
+  remainingAmount?: number;
   dueDate: string;
   dueDay: number;
   isPaid: boolean;
   paidAt: string | null;
+  isCardInvoice?: boolean;
+  creditCardId?: string | null;
+  invoiceId?: string | null;
+  paymentMethod?: string;
+  paidWithCard?: boolean;
 }
 
 export interface MonthlyFlowPoint {
@@ -128,7 +136,8 @@ export async function getMonthlyFlowHistory(
           billId: true,
           referenceMonth: true,
           paidAmount: true,
-          bill: { select: { amount: true } },
+          paidWithCardTransactionId: true,
+          bill: { select: { amount: true, isCardInvoiceBill: true } },
         },
       }),
       prisma.debtInstallment.findMany({
@@ -154,7 +163,10 @@ export async function getMonthlyFlowHistory(
       map = new Map();
       paymentsByMonth.set(bp.referenceMonth, map);
     }
-    map.set(bp.billId, Number(bp.paidAmount ?? bp.bill.amount));
+    const val = bp.paidWithCardTransactionId
+      ? 0
+      : Number(bp.bill.isCardInvoiceBill ? bp.bill.amount : (bp.paidAmount ?? bp.bill.amount));
+    map.set(bp.billId, val);
   }
 
   return months.map((m) => {
@@ -213,7 +225,7 @@ export async function getMonthlyDashboardData(
 
   const { start, end } = getMonthDateRange(referenceMonth);
 
-  const [incomes, billPayments, installments, expenses, debts, investments, monthlyFlow] =
+  const [incomes, billPayments, installments, expenses, debts, investments, monthlyFlow, creditCardsOverview] =
     await Promise.all([
       prisma.income.findMany({
         where: {
@@ -227,7 +239,21 @@ export async function getMonthlyDashboardData(
           referenceMonth,
           bill: { userId },
         },
-        include: { bill: true },
+        include: {
+          bill: {
+            include: {
+              cardInvoice: {
+                select: {
+                  id: true,
+                  cardId: true,
+                  status: true,
+                  remainingBalance: true,
+                  paymentsTotal: true,
+                },
+              },
+            },
+          },
+        },
         orderBy: { bill: { dueDay: "asc" } },
       }),
       prisma.debtInstallment.findMany({
@@ -256,12 +282,23 @@ export async function getMonthlyDashboardData(
         where: { userId },
       }),
       getMonthlyFlowHistory(referenceMonth, userId, 5),
+      getCreditCardsOverview(userId),
     ]);
 
   const totalIncome = incomes.reduce((acc, inc) => acc + Number(inc.amount), 0);
 
   const billItems: DashboardObligationItem[] = billPayments.map((bp) => {
-    const amount = Number(bp.paidAmount ?? bp.bill.amount);
+    const isCardInvoice = bp.bill.isCardInvoiceBill;
+    const paidWithCard = Boolean(bp.paidWithCardTransactionId);
+    const amount = isCardInvoice
+      ? Number(bp.bill.amount)
+      : Number(bp.paidAmount ?? bp.bill.amount);
+    const paidAmount = bp.paidAmount !== null && bp.paidAmount !== undefined ? Number(bp.paidAmount) : null;
+    const remainingAmount = isCardInvoice
+      ? Number(bp.bill.cardInvoice?.remainingBalance ?? Math.max(0, amount - (paidAmount ?? 0)))
+      : bp.isPaid
+        ? 0
+        : amount;
     const dueDate = buildDueDateForMonth(referenceMonth, bp.bill.dueDay);
     return {
       id: bp.id,
@@ -270,10 +307,17 @@ export async function getMonthlyDashboardData(
       title: bp.bill.title,
       subtitle: bp.bill.category,
       amount,
+      paidAmount,
+      remainingAmount,
       dueDate: dueDate.toISOString(),
       dueDay: bp.bill.dueDay,
       isPaid: bp.isPaid,
       paidAt: bp.paidAt ? bp.paidAt.toISOString() : null,
+      isCardInvoice,
+      creditCardId: bp.bill.cardInvoice?.cardId ?? bp.bill.creditCardId ?? null,
+      invoiceId: bp.bill.cardInvoice?.id ?? null,
+      paymentMethod: bp.bill.paymentMethod,
+      paidWithCard,
     };
   });
 
@@ -307,10 +351,16 @@ export async function getMonthlyDashboardData(
   });
 
   const totalExpenses = expenseItems.reduce((acc, item) => acc + item.amount, 0);
-  const totalObligations = obligations.reduce((acc, item) => acc + item.amount, 0);
-  const totalPaid = obligations
-    .filter((item) => item.isPaid)
-    .reduce((acc, item) => acc + item.amount, 0);
+  const totalObligations = obligations.reduce(
+    (acc, item) => acc + (item.paidWithCard ? 0 : item.amount),
+    0
+  );
+  const totalPaid = obligations.reduce((acc, item) => {
+    if (item.paidWithCard) return acc;
+    if (item.isPaid) return acc + item.amount;
+    if (item.isCardInvoice && item.paidAmount) return acc + item.paidAmount;
+    return acc;
+  }, 0);
   const freeBalance = totalIncome - totalObligations;
 
   const activeDebts = debts.filter((d) => d.status !== "PAID_OFF");
@@ -372,6 +422,7 @@ export async function getMonthlyDashboardData(
       monthlyDeposit: totalMonthlyDeposit,
       assetsCount: investments.length,
     },
+    creditCardsSummary: creditCardsOverview.summary,
     monthlyFlow,
   };
 }

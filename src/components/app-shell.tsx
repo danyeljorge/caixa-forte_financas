@@ -8,6 +8,7 @@ import { signOut, useSession } from "next-auth/react";
 import {
   LayoutDashboard,
   Receipt,
+  CreditCard,
   Handshake,
   TrendingUp,
   CandlestickChart,
@@ -38,6 +39,7 @@ import {
 const NAV_ITEMS = [
   { href: "/", label: "Início", fullLabel: "Dashboard", icon: LayoutDashboard },
   { href: "/contas", label: "Contas", fullLabel: "Contas & Salário", icon: Receipt },
+  { href: "/cartoes", label: "Cartões", fullLabel: "Cartões de Crédito", icon: CreditCard },
   { href: "/dividas", label: "Dívidas", fullLabel: "Dívidas & Serasa", icon: Handshake },
   { href: "/investimentos", label: "Invest.", fullLabel: "Investimentos", icon: TrendingUp },
   { href: "/metas", label: "Plan.", fullLabel: "Planejamento", icon: Compass },
