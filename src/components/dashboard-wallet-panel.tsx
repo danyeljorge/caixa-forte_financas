@@ -87,6 +87,13 @@ export function DashboardWalletPanel({
     return obligations.slice(0, 3);
   }, [obligations]);
 
+  const activeCardTheme = {
+    investments: "bg-gradient-to-br from-[#6366F1] via-[#8B5CF6] to-[#A855F7] shadow-[0_12px_30px_rgba(99,102,241,0.35)]",
+    goals: "bg-gradient-to-br from-[#67E8D0] via-[#86EFAC] to-[#BEF264] text-[#0A0D16] shadow-[0_12px_30px_rgba(134,239,172,0.3)]",
+    debts: "bg-gradient-to-br from-[#FF9A6C] to-[#F472B6] text-[#0A0D16] shadow-[0_12px_30px_rgba(244,114,182,0.3)]",
+    creditCards: "bg-gradient-to-br from-[#06B6D4] to-[#2563EB] shadow-[0_12px_30px_rgba(37,99,235,0.35)]",
+  }[focusedCard];
+
   return (
     <div className="flex flex-col gap-5 rounded-3xl border border-[#D1C4C1]/60 bg-white p-5 shadow-sm dark:border-white/[0.08] dark:bg-[#131724] dark:shadow-[0_8px_30px_rgba(0,0,0,0.28)] sm:p-6">
       {/* Header: Minha Carteira */}
@@ -96,7 +103,7 @@ export function DashboardWalletPanel({
             Minha Carteira
           </h2>
           <span className="text-xs font-semibold text-[#7F7572] dark:text-[#8E95A8]">
-            3
+            4
           </span>
         </div>
         <Link
@@ -162,7 +169,13 @@ export function DashboardWalletPanel({
         </button>
 
         {/* Card 3 (Front - Vibrant Violet/Indigo Glass Card) */}
-        <div className="relative z-30 -mt-2 overflow-hidden rounded-2xl bg-gradient-to-br from-[#6366F1] via-[#8B5CF6] to-[#A855F7] p-4 text-white shadow-[0_12px_30px_rgba(99,102,241,0.35)]">
+        <div
+          key={focusedCard}
+          className={cn(
+            "relative z-30 -mt-2 overflow-hidden rounded-2xl p-4 text-white wallet-card-flip transition-colors duration-500",
+            activeCardTheme
+          )}
+        >
           {/* Decorative glow */}
           <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-white/20 blur-xl" />
 
@@ -199,10 +212,10 @@ export function DashboardWalletPanel({
           {focusedCard === "goals" && (
             <div className="relative space-y-3">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/90">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-current/90">
                   <Target className="h-3.5 w-3.5" /> Metas
                 </span>
-                <span className="font-mono text-xs text-white/80">
+                <span className="font-mono text-xs opacity-75">
                   {goalsWidget?.topGoal ? `${goalsWidget.topGoal.completionPercent}%` : "0%"}
                 </span>
               </div>
@@ -210,15 +223,15 @@ export function DashboardWalletPanel({
                 <p className="truncate font-headline text-lg font-bold">
                   {goalsWidget?.topGoal?.name ?? "Nenhuma meta ativa"}
                 </p>
-                <p className="mt-0.5 text-xs text-white/85">
+                <p className="mt-0.5 text-xs opacity-75">
                   Planejado: {formatCurrency(goalsWidget?.totalPlannedMonthly ?? 0)}/mês
                 </p>
               </div>
               <div className="flex items-center justify-between border-t border-white/15 pt-2.5 text-xs">
-                <span className="text-white/80">Acompanhar progresso</span>
+                <span className="opacity-75">Acompanhar progresso</span>
                 <Link
                   href="/metas"
-                  className="inline-flex items-center gap-1 font-semibold text-white hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-current hover:underline"
                 >
                   Abrir <ArrowRight className="h-3 w-3" />
                 </Link>
@@ -229,10 +242,10 @@ export function DashboardWalletPanel({
           {focusedCard === "debts" && (
             <div className="relative space-y-3">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/90">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-current/90">
                   <Handshake className="h-3.5 w-3.5" /> Acordos
                 </span>
-                <span className="font-mono text-xs text-white/80">
+                <span className="font-mono text-xs opacity-75">
                   {debtsSummary.paidPercent}% quitado
                 </span>
               </div>
@@ -240,15 +253,15 @@ export function DashboardWalletPanel({
                 <p className="font-headline text-2xl font-bold tracking-tight">
                   {loading ? "..." : formatCurrency(debtsSummary.remainingAmount)}
                 </p>
-                <p className="mt-0.5 text-xs text-white/85">
+                <p className="mt-0.5 text-xs opacity-75">
                   Saldo restante de acordos ativos
                 </p>
               </div>
               <div className="flex items-center justify-between border-t border-white/15 pt-2.5 text-xs">
-                <span className="text-white/80">Gestão de dívidas</span>
+                <span className="opacity-75">Gestão de dívidas</span>
                 <Link
                   href="/dividas"
-                  className="inline-flex items-center gap-1 font-semibold text-white hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-current hover:underline"
                 >
                   Abrir <ArrowRight className="h-3 w-3" />
                 </Link>
@@ -259,20 +272,20 @@ export function DashboardWalletPanel({
           {focusedCard === "creditCards" && (
             <div className="relative space-y-3">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/90">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-current/90">
                   <Receipt className="h-3.5 w-3.5" /> Cartões de Crédito
                 </span>
-                <span className="font-mono text-xs text-white/80">
+                <span className="font-mono text-xs opacity-75">
                   {creditCardsSummary.count} cartão(ões)
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div><p className="text-[11px] text-white/70">Limite disponível</p><p className="font-headline text-xl font-bold">{formatCurrency(creditCardsSummary.totalAvailable)}</p></div>
-                <div><p className="text-[11px] text-white/70">Fatura em aberto</p><p className="font-headline text-xl font-bold">{formatCurrency(creditCardsSummary.totalOpenInvoices)}</p></div>
+                <div><p className="text-[11px] opacity-70">Limite disponível</p><p className="font-headline text-xl font-bold">{formatCurrency(creditCardsSummary.totalAvailable)}</p></div>
+                <div><p className="text-[11px] opacity-70">Fatura em aberto</p><p className="font-headline text-xl font-bold">{formatCurrency(creditCardsSummary.totalOpenInvoices)}</p></div>
               </div>
               <div className="flex items-center justify-between border-t border-white/15 pt-2.5 text-xs">
-                <span className="text-white/80">Limite total: {formatCurrency(creditCardsSummary.totalLimit)}</span>
-                <Link href="/cartoes" className="inline-flex items-center gap-1 font-semibold text-white hover:underline">
+                <span className="opacity-75">Limite total: {formatCurrency(creditCardsSummary.totalLimit)}</span>
+                <Link href="/cartoes" className="inline-flex items-center gap-1 font-semibold text-current hover:underline">
                   Abrir <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
@@ -280,6 +293,27 @@ export function DashboardWalletPanel({
           )}
         </div>
       </div>
+
+      <style jsx>{`
+        .wallet-card-flip {
+          animation: wallet-card-flip 480ms cubic-bezier(0.22, 1, 0.36, 1);
+          transform-origin: center bottom;
+        }
+
+        @keyframes wallet-card-flip {
+          0% {
+            opacity: 0.35;
+            transform: perspective(700px) rotateY(-80deg) translateX(24px) scale(0.96);
+          }
+          65% {
+            opacity: 1;
+            transform: perspective(700px) rotateY(8deg) translateX(-3px) scale(1.01);
+          }
+          100% {
+            transform: perspective(700px) rotateY(0deg) translateX(0) scale(1);
+          }
+        }
+      `}</style>
 
       {/* Upcoming / Subscriptions-style List */}
       <div className="space-y-3 pt-1">
