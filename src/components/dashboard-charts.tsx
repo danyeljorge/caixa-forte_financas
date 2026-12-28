@@ -61,7 +61,7 @@ export function RevenueFlowChart({
       : null;
 
   return (
-    <div className="relative flex flex-col justify-between rounded-3xl border border-[#D1C4C1]/60 bg-white p-5 shadow-sm dark:border-white/[0.08] dark:bg-[#131724] dark:shadow-[0_8px_30px_rgba(0,0,0,0.28)] sm:p-6">
+    <div className="relative overflow-hidden flex flex-col justify-between rounded-3xl border border-[#D1C4C1]/60 bg-white p-5 shadow-sm dark:border-white/[0.08] dark:bg-[#131724] dark:shadow-[0_8px_30px_rgba(0,0,0,0.28)] sm:p-6">
       {/* Subtle purple ambient glow */}
       <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#A855F7]/10 blur-3xl" />
 
@@ -414,7 +414,7 @@ export function ExpenseSplitChart({
   const activeSlice = hoveredIdx !== null ? slices[hoveredIdx] : null;
 
   return (
-    <div className="relative flex flex-col justify-between rounded-3xl border border-[#D1C4C1]/60 bg-white p-5 shadow-sm dark:border-white/[0.08] dark:bg-[#131724] dark:shadow-[0_8px_30px_rgba(0,0,0,0.28)] sm:p-6">
+    <div className="relative overflow-hidden flex flex-col justify-between rounded-3xl border border-[#D1C4C1]/60 bg-white p-5 shadow-sm dark:border-white/[0.08] dark:bg-[#131724] dark:shadow-[0_8px_30px_rgba(0,0,0,0.28)] sm:p-6">
       <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="font-headline text-base font-bold text-[#1B1C1A] dark:text-[#F4F5F8]">

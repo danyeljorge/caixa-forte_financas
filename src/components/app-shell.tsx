@@ -347,7 +347,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F5] text-[#1B1C1A] dark:bg-[#090C15] dark:bg-[radial-gradient(ellipse_at_top_right,rgba(99,102,241,0.12),transparent_50%),radial-gradient(ellipse_at_bottom_left,rgba(16,185,129,0.08),transparent_45%)] dark:text-[#F4F5F8] flex flex-col lg:flex-row transition-colors duration-150">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#FAF9F5] text-[#1B1C1A] dark:bg-[#090C15] dark:bg-[radial-gradient(ellipse_at_top_right,rgba(99,102,241,0.12),transparent_50%),radial-gradient(ellipse_at_bottom_left,rgba(16,185,129,0.08),transparent_45%)] dark:text-[#F4F5F8] flex flex-col lg:flex-row transition-colors duration-150">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 overflow-y-auto bg-[#F5F4F0] border-r border-[#D1C4C1]/60 dark:bg-[#0D101B]/95 dark:border-white/[0.07] justify-between p-6">
         {renderSidebarContent(false)}
@@ -426,8 +426,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 lg:pl-64 pb-10">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
+      <main className="flex-1 min-w-0 lg:pl-64 pb-10">
+        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
           {children}
         </div>
       </main>

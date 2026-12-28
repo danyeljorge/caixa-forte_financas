@@ -401,11 +401,11 @@ export default function DashboardPage() {
         {/* Main Bento Grid: Left 8 cols (Analytics) + Right 4 cols (Wallet & Agenda) */}
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
           {/* Left 8 Cols */}
-          <div className="xl:col-span-8 flex flex-col gap-5">
+          <div className="xl:col-span-8 min-w-0 flex flex-col gap-5">
             {/* Row 1: Hero Mint-Lime Balance Card + Stacked Income & Expense */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
               {/* Hero Card: Saldo Livre Real */}
-              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#67E8D0] via-[#86EFAC] to-[#D4FC79] p-5 text-[#0A0D16] shadow-[0_12px_36px_rgba(110,231,183,0.22)] lg:col-span-7 sm:p-6 flex flex-col justify-between gap-5">
+              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#67E8D0] via-[#86EFAC] to-[#D4FC79] p-5 text-[#0A0D16] shadow-[0_12px_36px_rgba(110,231,183,0.22)] lg:col-span-7 min-w-0 sm:p-6 flex flex-col justify-between gap-5">
                 {/* Subtle geometric fold decoration */}
                 <div className="pointer-events-none absolute -right-12 -bottom-12 h-48 w-48 rotate-12 rounded-[40px] bg-black/[0.06]" />
                 <div className="pointer-events-none absolute right-6 top-6 h-24 w-24 rounded-full bg-white/25 blur-2xl" />
@@ -484,7 +484,7 @@ export default function DashboardPage() {
               </div>
 
               {/* Stacked Income & Expense Mini Cards */}
-              <div className="lg:col-span-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              <div className="lg:col-span-5 min-w-0 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
                 {/* Receitas */}
                 <div className="relative overflow-hidden rounded-3xl border border-[#D1C4C1]/60 bg-white p-5 shadow-sm dark:border-white/[0.08] dark:bg-[#131724] dark:shadow-[0_8px_30px_rgba(0,0,0,0.28)] flex flex-col justify-between">
                   <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-[#4ADE80]/15 blur-2xl" />
@@ -553,7 +553,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Right 4 Cols: Wallet Stacked Cards + Upcoming + IA */}
-          <div className="xl:col-span-4">
+          <div className="xl:col-span-4 min-w-0">
             <DashboardWalletPanel
               loading={loading && !data}
               monthLabel={formatReferenceMonth(month)}

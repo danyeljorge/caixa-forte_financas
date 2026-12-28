@@ -57,6 +57,8 @@
   body {
     @apply bg-[#FAF9F5] text-[#1B1C1A] dark:bg-[#090C15] dark:text-[#F4F5F8] antialiased transition-colors duration-150;
     -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 }
 
