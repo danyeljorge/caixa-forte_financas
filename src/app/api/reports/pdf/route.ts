@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/session";
-import { AdvisorServiceError, runFinancialAdvisor } from "@/lib/advisor-service";
 import { formatCurrency, formatDateBR } from "@/lib/utils";
 
 export const maxDuration = 60;
@@ -69,7 +68,7 @@ function makePdf(lines: string[]) {
     ];
     let y = 730;
     for (const line of page) {
-      if (line === "EXTRATO" || line === "RELATORIO DO CONSULTOR DE IA") {
+      if (line === "EXTRATO" || line === "RELATORIO FINANCEIRO") {
         commands.push("0.055 0.30 0.23 rg", `50 ${y - 5} 495 24 re f`, "BT", "1 1 1 rg", "/F1 12 Tf", `62 ${y + 3} Td`, `(${line.replace(/[()\\]/g, "\\$&")}) Tj`, "ET", "0.16 0.16 0.16 rg");
         y -= 34;
         continue;
@@ -129,29 +128,14 @@ export async function GET(req: NextRequest) {
     const installmentTotal = installments.reduce((sum, item) => sum + Number(item.amount), 0);
     const accountOutflow = expenseTotal + billTotal + installmentTotal;
 
-    let advisorAnswer = "";
-    if (includeAdvisor) {
-      const summary = {
-        periodo: { inicio: req.nextUrl.searchParams.get("from"), fim: req.nextUrl.searchParams.get("to") },
-        totais: { receitas: incomeTotal, saidasConta: accountOutflow, comprasCartaoInformativas: cardTotal, saldoAntesDeOutrasMovimentacoes: incomeTotal - accountOutflow },
-        gastosPorCategoria: expenses.reduce<Record<string, number>>((acc, item) => { acc[item.category] = (acc[item.category] ?? 0) + Number(item.amount); return acc; }, {}),
-        comprasCartaoPorCartao: purchases.reduce<Record<string, number>>((acc, item) => { acc[item.card.name] = (acc[item.card.name] ?? 0) + Number(item.amount); return acc; }, {}),
-        quantidadeLancamentos: { gastos: expenses.length, comprasCartao: purchases.length, contas: bills.length, parcelas: installments.length },
-      };
-      const result = await runFinancialAdvisor({
-        userId,
-        month: months[months.length - 1],
-        model: "deepseek/deepseek-v4.1-flash-1214",
-        fallbackModels: [
-          "qwen/qwen3-32b",
-          "google/gemini-2.5-flash-lite",
-          "openai/gpt-4o-mini",
-        ],
-        useTools: false,
-        prompt: `Gere um relatório executivo para o período informado. Use o resumo consolidado abaixo, que já foi agregado para reduzir o volume enviado à IA. Não trate compras no cartão como saída da conta; analise-as separadamente como comprometimento de limite. Resumo: ${JSON.stringify(summary)}`,
-      });
-      advisorAnswer = result.answer;
-    }
+    const expensesByCategory = expenses.reduce<Record<string, number>>((acc, item) => {
+      acc[item.category] = (acc[item.category] ?? 0) + Number(item.amount);
+      return acc;
+    }, {});
+    const cardTotals = purchases.reduce<Record<string, number>>((acc, item) => {
+      acc[item.card.name] = (acc[item.card.name] ?? 0) + Number(item.amount);
+      return acc;
+    }, {});
 
     const lines: string[] = [
       "CAIXA FORTE",
@@ -168,15 +152,33 @@ export async function GET(req: NextRequest) {
       for (const item of bills) lines.push(`Conta | ${item.title} | ${formatCurrency(Number(item.amount))} | ${item.category}`);
       lines.push("");
     }
-    if (includeAdvisor) lines.push("RELATORIO DO CONSULTOR DE IA", ...advisorAnswer.split(/\r?\n/), "");
+    if (includeAdvisor) {
+      lines.push(
+        "RELATORIO FINANCEIRO",
+        "Resumo consolidado pelo sistema",
+        `Receitas previstas no periodo: ${formatCurrency(incomeTotal)}`,
+        `Saidas da conta: ${formatCurrency(accountOutflow)}`,
+        `Saldo do periodo: ${formatCurrency(incomeTotal - accountOutflow)}`,
+        `Compras no cartao (comprometimento de limite): ${formatCurrency(cardTotal)}`,
+        `Total de lancamentos: ${expenses.length + purchases.length + installments.length + bills.length}`,
+        "",
+        "Gastos por categoria:"
+      );
+      for (const [category, amount] of Object.entries(expensesByCategory).sort((a, b) => b[1] - a[1])) {
+        lines.push(`${category}: ${formatCurrency(amount)}`);
+      }
+      lines.push("", "Compras por cartao:");
+      for (const [cardName, amount] of Object.entries(cardTotals).sort((a, b) => b[1] - a[1])) {
+        lines.push(`${cardName}: ${formatCurrency(amount)}`);
+      }
+      lines.push("", "Indicadores:");
+      lines.push(`Gastos avulsos: ${expenses.length}`, `Compras no cartao: ${purchases.length}`, `Parcelas de dividas: ${installments.length}`, `Contas consideradas: ${bills.length}`, "");
+    }
 
     const pdf = makePdf(lines);
     return new NextResponse(pdf, { status: 200, headers: { "Content-Type": "application/pdf", "Content-Disposition": "attachment; filename=relatorio-financeiro.pdf", "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Erro ao gerar relatório PDF:", error);
-    if (error instanceof AdvisorServiceError) {
-      return NextResponse.json({ error: error.message }, { status: error.status });
-    }
     const message = error instanceof Error ? error.message : "Erro ao gerar relatório PDF.";
     return NextResponse.json({ error: message }, { status: 500 });
   }

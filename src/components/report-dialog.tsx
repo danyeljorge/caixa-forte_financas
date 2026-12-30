@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { FileDown, Loader2, Sparkles, Receipt } from "lucide-react";
+import { BarChart3, FileDown, Loader2, Receipt } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -91,9 +91,9 @@ export function ReportDialog({ open, onClose, defaultMonth }: ReportDialogProps)
 
         <div className="grid gap-3 sm:grid-cols-2">
           <button type="button" onClick={() => setIncludeAdvisor((v) => !v)} className={cn("rounded-2xl border p-4 text-left transition", includeAdvisor ? "border-[#0E7C5B] bg-[#E3F5EE] dark:bg-[#0E7C5B]/15" : "border-[#D1C4C1] dark:border-white/10")}>
-            <Sparkles className="mb-2 h-5 w-5 text-[#0E7C5B]" />
-            <p className="text-sm font-bold">Consultor de IA</p>
-            <p className="mt-1 text-xs text-[#7F7572]">Análise financeira resumida do período.</p>
+            <BarChart3 className="mb-2 h-5 w-5 text-[#0E7C5B]" />
+            <p className="text-sm font-bold">Relatório financeiro</p>
+            <p className="mt-1 text-xs text-[#7F7572]">Resumo e indicadores calculados pelo sistema.</p>
           </button>
           <button type="button" onClick={() => setIncludeStatement((v) => !v)} className={cn("rounded-2xl border p-4 text-left transition", includeStatement ? "border-[#0E7C5B] bg-[#E3F5EE] dark:bg-[#0E7C5B]/15" : "border-[#D1C4C1] dark:border-white/10")}>
             <Receipt className="mb-2 h-5 w-5 text-[#0E7C5B]" />
