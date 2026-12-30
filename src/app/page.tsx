@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  FileDown,
   Handshake,
   TrendingUp,
   Receipt,
@@ -46,6 +47,7 @@ import {
   ExpenseSplitChart,
 } from "@/components/dashboard-charts";
 import { DashboardWalletPanel } from "@/components/dashboard-wallet-panel";
+import { ReportDialog } from "@/components/report-dialog";
 import type {
   DashboardObligationItem,
   MonthlyFlowPoint,
@@ -109,6 +111,7 @@ export default function DashboardPage() {
     totalOpenInvoices: 0,
   });
   const [tgLoading, setTgLoading] = React.useState(false);
+  const [reportModalOpen, setReportModalOpen] = React.useState(false);
   const [tgFeedback, setTgFeedback] = React.useState<{
     type: "ok" | "err";
     text: string;
@@ -368,6 +371,17 @@ export default function DashboardPage() {
             >
               <Plus className="h-3.5 w-3.5" />
               Novo Gasto
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setReportModalOpen(true)}
+              className="h-9 px-4"
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              Baixar relatório PDF
             </Button>
 
             <Button
@@ -710,7 +724,9 @@ export default function DashboardPage() {
                             >
                               {item.title}
                             </p>
-                            {item.kind === "EXPENSE" ? (
+                            {item.isCreditCardPurchase ? (
+                              <Badge variant="outline">Cartão de crédito</Badge>
+                            ) : item.kind === "EXPENSE" ? (
                               <Badge variant="outline">Gasto</Badge>
                             ) : item.isPaid ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-[#9FE870] px-2.5 py-0.5 text-[11px] font-bold text-[#0A0D16]">
@@ -721,7 +737,11 @@ export default function DashboardPage() {
                             )}
                           </div>
                           <p className="text-xs text-[#7F7572] dark:text-[#8E95A8]">
-                            {item.kind === "EXPENSE" ? "Gasto em" : "Vence"}{" "}
+                            {item.isCreditCardPurchase
+                              ? "Compra em"
+                              : item.kind === "EXPENSE"
+                              ? "Gasto em"
+                              : "Vence"}{" "}
                             {formatDateBR(item.dueDate)} • {item.subtitle}
                           </p>
                         </div>
@@ -742,7 +762,7 @@ export default function DashboardPage() {
                           {formatCurrency(item.amount)}
                         </span>
 
-                        {item.kind === "EXPENSE" ? (
+                        {item.kind === "EXPENSE" && !item.isCreditCardPurchase ? (
                           <div className="flex items-center gap-1 min-w-[118px] justify-end">
                             <Button
                               type="button"
@@ -838,6 +858,11 @@ export default function DashboardPage() {
             await loadDashboard(month);
           }
         }}
+      />
+      <ReportDialog
+        open={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        defaultMonth={month}
       />
 
       <ConfirmDialog

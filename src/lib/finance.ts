@@ -65,6 +65,8 @@ export interface DashboardObligationItem {
   invoiceId?: string | null;
   paymentMethod?: string;
   paidWithCard?: boolean;
+  isCreditCardPurchase?: boolean;
+  creditCardName?: string | null;
 }
 
 export interface MonthlyFlowPoint {
@@ -225,7 +227,7 @@ export async function getMonthlyDashboardData(
 
   const { start, end } = getMonthDateRange(referenceMonth);
 
-  const [incomes, billPayments, installments, expenses, debts, investments, monthlyFlow, creditCardsOverview] =
+  const [incomes, billPayments, installments, expenses, cardPurchases, debts, investments, monthlyFlow, creditCardsOverview] =
     await Promise.all([
       prisma.income.findMany({
         where: {
@@ -273,6 +275,17 @@ export async function getMonthlyDashboardData(
           referenceMonth,
         },
         orderBy: [{ spentAt: "desc" }, { createdAt: "desc" }],
+      }),
+      prisma.creditCardTransaction.findMany({
+        where: {
+          userId,
+          type: "PURCHASE",
+          direction: "DEBIT",
+          isReversed: false,
+          occurredAt: { gte: start, lte: end },
+        },
+        include: { card: { select: { name: true } } },
+        orderBy: { occurredAt: "desc" },
       }),
       prisma.debt.findMany({
         where: { userId },
@@ -345,18 +358,34 @@ export async function getMonthlyDashboardData(
     paidAt: exp.spentAt.toISOString(),
   }));
 
-  const obligations = [...billItems, ...installmentItems, ...expenseItems].sort((a, b) => {
+  const cardPurchaseItems: DashboardObligationItem[] = cardPurchases.map((purchase) => ({
+    id: purchase.id,
+    kind: "EXPENSE",
+    title: purchase.description,
+    subtitle: `${purchase.category} • Cartão ${purchase.card.name}`,
+    amount: Number(purchase.amount),
+    dueDate: purchase.occurredAt.toISOString(),
+    dueDay: purchase.occurredAt.getUTCDate(),
+    isPaid: true,
+    paidAt: purchase.occurredAt.toISOString(),
+    isCreditCardPurchase: true,
+    creditCardId: purchase.cardId,
+    creditCardName: purchase.card.name,
+  }));
+
+  const obligations = [...billItems, ...installmentItems, ...expenseItems, ...cardPurchaseItems].sort((a, b) => {
     if (a.isPaid !== b.isPaid) return a.isPaid ? 1 : -1;
     return a.dueDay - b.dueDay;
   });
 
   const totalExpenses = expenseItems.reduce((acc, item) => acc + item.amount, 0);
   const totalObligations = obligations.reduce(
-    (acc, item) => acc + (item.paidWithCard ? 0 : item.amount),
+    (acc, item) =>
+      acc + (item.paidWithCard || item.isCreditCardPurchase ? 0 : item.amount),
     0
   );
   const totalPaid = obligations.reduce((acc, item) => {
-    if (item.paidWithCard) return acc;
+    if (item.paidWithCard || item.isCreditCardPurchase) return acc;
     if (item.isPaid) return acc + item.amount;
     if (item.isCardInvoice && item.paidAmount) return acc + item.paidAmount;
     return acc;

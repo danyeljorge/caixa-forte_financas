@@ -375,6 +375,8 @@ export function ExpenseSplitChart({
   const { slices, total } = React.useMemo(() => {
     const byCat = new Map<string, number>();
     for (const item of obligations) {
+      // Compras no cartão aparecem no extrato, mas não são saídas da conta.
+      if (item.isCreditCardPurchase) continue;
       const cat = item.subtitle?.trim() || "Outros";
       byCat.set(cat, (byCat.get(cat) ?? 0) + item.amount);
     }
