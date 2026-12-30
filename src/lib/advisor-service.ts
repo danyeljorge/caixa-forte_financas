@@ -30,6 +30,8 @@ export interface RunAdvisorParams {
   prompt: string;
   month?: string;
   model?: string;
+  useTools?: boolean;
+  fallbackModels?: string[];
   history?: AdvisorHistoryItem[];
   channel?: AdvisorChannelType;
 }
@@ -599,7 +601,9 @@ export async function runFinancialAdvisor(
 
   const uniqueFallbacks = Array.from(new Set(orderedFallbacks));
   const candidateModels =
-    model === "openrouter/free" ? uniqueFallbacks.slice(0, 4) : [model];
+    model === "openrouter/free"
+      ? uniqueFallbacks.slice(0, 4)
+      : Array.from(new Set([model, ...(params.fallbackModels ?? [])])).slice(0, 4);
 
   const attemptErrors: string[] = [];
 
@@ -611,7 +615,7 @@ export async function runFinancialAdvisor(
         candidateModel,
         initialMessages,
         userId: params.userId,
-        useTools: true,
+        useTools: params.useTools ?? true,
       });
       return {
         ...result,

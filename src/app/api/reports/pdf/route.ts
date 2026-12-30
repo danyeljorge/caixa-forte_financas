@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/session";
-import { runFinancialAdvisor } from "@/lib/advisor-service";
+import { AdvisorServiceError, runFinancialAdvisor } from "@/lib/advisor-service";
 import { formatCurrency, formatDateBR } from "@/lib/utils";
+
+export const maxDuration = 60;
 
 function parseDate(value: string | null, endOfDay = false) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -139,6 +141,13 @@ export async function GET(req: NextRequest) {
       const result = await runFinancialAdvisor({
         userId,
         month: months[months.length - 1],
+        model: "deepseek/deepseek-v4.1-flash-1214",
+        fallbackModels: [
+          "qwen/qwen3-32b",
+          "google/gemini-2.5-flash-lite",
+          "openai/gpt-4o-mini",
+        ],
+        useTools: false,
         prompt: `Gere um relatório executivo para o período informado. Use o resumo consolidado abaixo, que já foi agregado para reduzir o volume enviado à IA. Não trate compras no cartão como saída da conta; analise-as separadamente como comprometimento de limite. Resumo: ${JSON.stringify(summary)}`,
       });
       advisorAnswer = result.answer;
@@ -165,6 +174,9 @@ export async function GET(req: NextRequest) {
     return new NextResponse(pdf, { status: 200, headers: { "Content-Type": "application/pdf", "Content-Disposition": "attachment; filename=relatorio-financeiro.pdf", "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Erro ao gerar relatório PDF:", error);
+    if (error instanceof AdvisorServiceError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     const message = error instanceof Error ? error.message : "Erro ao gerar relatório PDF.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
